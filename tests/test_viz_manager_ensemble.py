@@ -379,6 +379,35 @@ def test_a_frame_missing_the_quantile_columns_draws_nothing():
     assert len(_overlay(_entry(data=df)).data) == 0
 
 
+def test_a_malformed_response_is_rejected_by_name_not_as_an_internal_error(caplog):
+    """A malformed response and a crash in this code must not look the same.
+
+    Drawing nothing is the right outcome either way, so an outcome-only test
+    cannot tell the explicit quantile-column check from the generic
+    ``except Exception`` further down: with the check removed,
+    ``fc_data[value_cols]`` raises a KeyError that the handler swallows and the
+    figure still ends up with no traces. B1 hit this exact shape -- its units
+    test was being saved by the KeyError handler rather than by the units check.
+
+    The property worth having is diagnosability. The guard names the run and
+    *which* columns are absent and records ``reason='missing_quantiles'``; the
+    fallback records ``reason='error'`` and logs a bare key name. The
+    load-bearing assertions are therefore the recorded reason and the absence
+    of the generic error log -- the ``q25`` substring alone is satisfied by the
+    KeyError message too, so it does not discriminate. Do not drop the others.
+    """
+    df = _frame().drop(columns=["q25"])
+    with caplog.at_level(logging.WARNING):
+        fig = _overlay(_entry(data=df))
+
+    assert len(fig.data) == 0
+    meta = (fig.layout.meta or {}).get("product_a", {})
+    assert meta.get("available") is False
+    assert meta.get("reason") == "missing_quantiles"
+    assert "q25" in caplog.text
+    assert "Error adding Product A ensemble overlay" not in caplog.text
+
+
 def test_an_empty_frame_draws_nothing():
     assert len(_overlay(_entry(data=pd.DataFrame())).data) == 0
 
