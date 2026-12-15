@@ -30,6 +30,18 @@ _WATER_YEAR_START = 10  # October
 # so they are treated as a miss and rebuilt.
 _CACHE_UNIT = "cfs"
 
+# What a cache entry holds. "historical_only" means percentile bands, long-term
+# mean/median, the current water year trace and the real-time trace -- and no
+# forecast overlay, no "Today" rule and no range buttons, because those are
+# drawn fresh on every render (viz_manager.add_forecast_layers).
+#
+# Entries written before that split baked the forecast overlays in, and since an
+# entry stays valid until Oct 1 they kept plotting the issue date they were
+# built with. They carry no marker, exactly as pre-unit-toggle entries carried
+# no `display_unit`, and are handled the same way: a miss, rebuilt. Serving one
+# would draw a stale fan and a fresh one on the same axes.
+_CACHE_CONTENT = "historical_only"
+
 
 def _current_water_year() -> int:
     now = datetime.now()
@@ -58,6 +70,8 @@ def get(site_id: str) -> tuple[Optional[dict], Optional[datetime]]:
             meta = json.load(f)
         if meta.get("display_unit") != _CACHE_UNIT:
             return None, None
+        if meta.get("figure_content") != _CACHE_CONTENT:
+            return None, None
         generated_at = datetime.fromisoformat(meta["generated_at"])
         with open(fig_p) as f:
             fig_dict = json.load(f)
@@ -69,7 +83,12 @@ def get(site_id: str) -> tuple[Optional[dict], Optional[datetime]]:
 
 
 def save(site_id: str, figure: go.Figure) -> None:
-    """Serialize figure to JSON atomically via temp file."""
+    """Serialize figure to JSON atomically via temp file.
+
+    `figure` must be the historical base (viz_manager.create_water_year_base).
+    A figure with forecast overlays on it must never be written here -- see
+    `_CACHE_CONTENT`.
+    """
     wy = _current_water_year()
     os.makedirs(PLOT_CACHE_DIR, exist_ok=True)
 
@@ -90,6 +109,7 @@ def save(site_id: str, figure: go.Figure) -> None:
             "site_id": site_id,
             "water_year": wy,
             "display_unit": _CACHE_UNIT,
+            "figure_content": _CACHE_CONTENT,
         }
         with tempfile.NamedTemporaryFile("w", dir=dir_, suffix=".tmp", delete=False) as f:
             json.dump(meta, f)

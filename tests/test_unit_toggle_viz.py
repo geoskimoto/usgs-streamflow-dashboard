@@ -83,6 +83,14 @@ def _build_fast_with_overlays(vm, unit):
         blended_data=_fc_list("B"), unit=unit)
 
 
+def _build_water_year_base(vm, unit):
+    """The cacheable half of the fast plot (B7). It is what plot_cache_manager
+    stores, so it has to be self-consistently labelled on its own -- the PNG
+    thumbnail builder renders straight from it.
+    """
+    return vm.create_water_year_base("SITE", _current(), _stats(), unit=unit)
+
+
 def _build_streamflow_all(vm, unit):
     return vm.create_streamflow_plot("SITE", _daily(), history_mode="all", unit=unit)
 
@@ -118,6 +126,7 @@ def _build_fdc(vm, unit):
 BUILDERS = {
     "fast_water_year": _build_fast,
     "fast_water_year_overlays": _build_fast_with_overlays,
+    "water_year_base": _build_water_year_base,
     "streamflow_all": _build_streamflow_all,
     "streamflow_30yr": _build_streamflow_30,
     "fallback": _build_fallback,
@@ -144,6 +153,7 @@ def test_builder_default_unit_is_cfs(name):
     builder_name = {
         "fast_water_year": "create_fast_water_year_plot",
         "fast_water_year_overlays": "create_fast_water_year_plot",
+        "water_year_base": "create_water_year_base",
         "streamflow_all": "create_streamflow_plot",
         "streamflow_30yr": "create_streamflow_plot",
         "fallback": "_create_fallback_plot",
@@ -163,7 +173,8 @@ def test_every_figure_returning_public_builder_is_covered():
     from usgs_dashboard.components.viz_manager import VisualizationManager
     # create_water_year_volume_plot is deliberately unit-less for flow: volume has its own
     # kaf/cfs-days toggle and ignores cfs/cms (plan R4); covered by test_viz_water_year_volume.py.
-    covered = {"create_fast_water_year_plot", "create_streamflow_plot",
+    covered = {"create_fast_water_year_plot", "create_water_year_base",
+               "create_streamflow_plot",
                "create_gauge_comparison_plot", "create_flow_duration_curve",
                "create_water_year_volume_plot"}
     public = {n for n, f in inspect.getmembers(VisualizationManager, inspect.isfunction)

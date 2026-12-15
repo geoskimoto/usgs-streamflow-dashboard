@@ -455,12 +455,12 @@ class VisualizationManager:
         unit: str = 'cfs',
     ) -> go.Figure:
         """
-        Render the water year plot without loading historical year traces.
+        Render the complete fast water year plot: historical base + forecasts.
 
-        Uses pre-computed per-day-of-WY statistics (percentile bands, mean,
-        median) instead of recalculating from the full record.  Only the
-        current water year discharge trace is plotted, making this path
-        roughly 50–100× faster than the full history render.
+        Composed of the two halves the plot cache splits on
+        (:meth:`create_water_year_base` and :meth:`add_forecast_layers`), so the
+        uncached path draws exactly what it always did while the cache can hold
+        the first half alone. See :meth:`add_forecast_layers` for why.
 
         Parameters
         ----------
@@ -473,6 +473,60 @@ class VisualizationManager:
         forecast_data : list, optional
         resid_cast_data : list, optional
         blended_data : list, optional
+        data_manager : optional
+            If provided, real-time 15-min data will be fetched.
+        """
+        fig = self.create_water_year_base(
+            site_id=site_id,
+            current_year_data=current_year_data,
+            statistics=statistics,
+            data_manager=data_manager,
+            unit=unit,
+        )
+        return self.add_forecast_layers(
+            fig,
+            forecast_data=forecast_data,
+            resid_cast_data=resid_cast_data,
+            precip_runoff_data=precip_runoff_data,
+            blended_data=blended_data,
+            ensemble_data=ensemble_data,
+            unit=unit,
+        )
+
+    @unit_labelled(True)
+    def create_water_year_base(
+        self,
+        site_id: str,
+        current_year_data: pd.DataFrame,
+        statistics: pd.DataFrame,
+        data_manager=None,
+        unit: str = 'cfs',
+    ) -> go.Figure:
+        """
+        Render the **cacheable** half of the fast water year plot.
+
+        Uses pre-computed per-day-of-WY statistics (percentile bands, mean,
+        median) instead of recalculating from the full record.  Only the
+        current water year discharge trace is plotted, making this path
+        roughly 50–100× faster than the full history render.
+
+        This is everything that is stable for the life of a cache entry: the
+        percentile bands, the long-term mean and median, the current water year
+        trace, the real-time trace and the month-day axis. **No forecast
+        overlay, no "Today" rule and no range buttons** — those are drawn by
+        :meth:`add_forecast_layers` on every render, because the forecast they
+        describe changes daily while the cache entry is valid until Oct 1.
+
+        ``plot_cache_manager`` stores the output of *this* method.
+
+        Parameters
+        ----------
+        site_id : str
+        current_year_data : pd.DataFrame
+            Discharge for the current water year only.
+        statistics : pd.DataFrame
+            Per-day-of-WY stats with columns:
+            day_of_wy, q10, q25, q50, q75, q90, mean, median.
         data_manager : optional
             If provided, real-time 15-min data will be fetched.
         """
@@ -624,8 +678,62 @@ class VisualizationManager:
             except Exception as exc:
                 logger.warning(f"Real-time overlay failed in fast plot: {exc}")
 
-        # ── Current day vertical line ──────────────────────────────────────
+        # ── X-axis labels ──────────────────────────────────────────────────
+        tickvals = list(range(1, 367, 30))
+        ticktext = [self._day_of_wy_to_monthday(d) for d in tickvals]
+        fig.update_xaxes(tickvals=tickvals, ticktext=ticktext, title="Month-Day", type="linear")
+
+        return fig
+
+    @unit_labelled(True)
+    def add_forecast_layers(
+        self,
+        fig: go.Figure,
+        forecast_data=None,
+        resid_cast_data: list = None,
+        precip_runoff_data: list = None,
+        blended_data: list = None,
+        ensemble_data: list = None,
+        unit: str = 'cfs',
+    ) -> go.Figure:
+        """
+        Draw every forecast overlay onto an existing water year figure.
+
+        **Called on every render, including on a plot-cache hit.** Mutates and
+        returns ``fig``.
+
+        Why this is a separate step from :meth:`create_water_year_base`:
+        ``plot_cache_manager`` entries are valid until Oct 1, so a figure with
+        the overlays baked in kept drawing the issue date it was built with --
+        a plot cached on 2026-12-15 still plotted that run on 2026-12-20. The
+        issue date and the "Cached Nd ago" badge were both on screen, so nothing
+        *claimed* false currency, but the forecast was stale and the honesty
+        depended on a user reading two badges and doing the arithmetic.
+        ARCHITECTURE.md 6.6 is the same failure a layer down: a three-month-old
+        forecast served as current.
+
+        Scope is **all** the forecast sources, not just Product A. The NWRFC and
+        ResidCast traces carry no issue date at all, so a cached one cannot even
+        be recognised as old; Product A only made the problem visible by being
+        the first overlay with a ``freshness`` block. Redrawing one and not the
+        others would leave a single figure self-inconsistent.
+
+        The "Today" rule and the range buttons belong here for the same reason,
+        not as a convenience: they are the reference frame the fan is read
+        against. A cached "Today" five days behind would put a freshly drawn
+        forecast to the right of it, and ``_add_range_controls`` derives the
+        Forecast button's y-window from the forecast traces themselves, so it
+        has to run after they are on the figure.
+
+        Historical content is **not** touched -- it stays in the cache, where it
+        is both stable and the expensive part to rebuild.
+        """
+        from ..utils.config import WATER_YEAR_START
+        from ..utils.water_year_calculator import get_day_of_water_year
+
         current_day_of_wy = get_day_of_water_year(pd.Timestamp.now(), WATER_YEAR_START)
+
+        # ── Current day vertical line ──────────────────────────────────────
         fig.add_vline(
             x=current_day_of_wy,
             line_dash="dash", line_color="red", line_width=2,
@@ -634,23 +742,18 @@ class VisualizationManager:
             annotation=dict(font_size=10, font_color="red"),
         )
 
-        # ── X-axis labels ──────────────────────────────────────────────────
-        tickvals = list(range(1, 367, 30))
-        ticktext = [self._day_of_wy_to_monthday(d) for d in tickvals]
-        fig.update_xaxes(tickvals=tickvals, ticktext=ticktext, title="Month-Day", type="linear")
-
         # ── Forecast overlays ──────────────────────────────────────────────
         if forecast_data:
-            fig = self._add_forecast_overlay(fig, forecast_data)
+            fig = self._add_forecast_overlay(fig, forecast_data, unit=unit)
         if resid_cast_data:
-            fig = self._add_resid_cast_overlay(fig, resid_cast_data)
+            fig = self._add_resid_cast_overlay(fig, resid_cast_data, unit=unit)
         if precip_runoff_data:
-            fig = self._add_precip_overlay(fig, precip_runoff_data)
+            fig = self._add_precip_overlay(fig, precip_runoff_data, unit=unit)
         if blended_data:
-            fig = self._add_blended_overlay(fig, blended_data)
+            fig = self._add_blended_overlay(fig, blended_data, unit=unit)
         # Unconditional -- the absent state is load-bearing. See
         # _add_ensemble_overlay.
-        fig = self._add_ensemble_overlay(fig, ensemble_data)
+        fig = self._add_ensemble_overlay(fig, ensemble_data, unit=unit)
 
         # ── Range controls ─────────────────────────────────────────────────
         fig = self._add_range_controls(fig, current_day_of_wy)

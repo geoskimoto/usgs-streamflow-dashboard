@@ -1748,7 +1748,12 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
             unit=flow_unit,
         )
     else:
-        # Fast path: serve from plot cache when available, else compute and cache
+        # Fast path: serve the historical hydrograph from the plot cache when
+        # available, else compute and cache it. Either way the forecast overlays
+        # are drawn fresh below, never served from the cache: an entry is valid
+        # until Oct 1, so a cached fan would keep plotting the issue date it was
+        # built with (ARCHITECTURE.md §6.6 one layer up). See
+        # viz_manager.add_forecast_layers.
         use_plot_cache = (flow_unit == 'cfs')  # cached figures are always cfs
         if use_plot_cache and not force_live and plot_cache_manager.exists(selected_gauge):
             fig_dict, generated_at = plot_cache_manager.get(selected_gauge)
@@ -1760,7 +1765,18 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     'generated_at': generated_at.isoformat(),
                     'age_seconds': age,
                 }
-                fast_fig_dict = fig_dict
+                # The badge beside this figure reads the figure, so the fan has
+                # to be on it before the card is built.
+                wy_fig = viz_manager.add_forecast_layers(
+                    wy_fig,
+                    forecast_data=forecast_data,
+                    resid_cast_data=resid_cast_data,
+                    precip_runoff_data=precip_runoff_data,
+                    blended_data=blended_data,
+                    ensemble_data=ensemble_data,
+                    unit=flow_unit,
+                )
+                fast_fig_dict = wy_fig.to_dict()
             else:
                 force_live = True  # cache read failed, fall through to live
 
@@ -1791,20 +1807,27 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                 cache_meta = {'cached': False, 'generated_at': now_iso, 'age_seconds': 0}
                 fast_fig_dict = wy_fig.to_dict()
             else:
-                wy_fig = viz_manager.create_fast_water_year_plot(
+                # Build and cache the historical half, then overlay the
+                # forecasts. Saving before the overlays is what keeps a stale
+                # fan out of the cache in the first place.
+                wy_fig = viz_manager.create_water_year_base(
                     site_id=selected_gauge,
                     current_year_data=current_year_data,
                     statistics=statistics,
-                    forecast_data=forecast_data,
-                    resid_cast_data=resid_cast_data,
-                    precip_runoff_data=precip_runoff_data,
-                    blended_data=blended_data,
-                    ensemble_data=ensemble_data,
                     data_manager=data_manager,
                     unit=flow_unit,
                 )
                 if use_plot_cache:
                     plot_cache_manager.save(selected_gauge, wy_fig)
+                wy_fig = viz_manager.add_forecast_layers(
+                    wy_fig,
+                    forecast_data=forecast_data,
+                    resid_cast_data=resid_cast_data,
+                    precip_runoff_data=precip_runoff_data,
+                    blended_data=blended_data,
+                    ensemble_data=ensemble_data,
+                    unit=flow_unit,
+                )
                 now_iso = datetime.now().isoformat()
                 cache_meta = {'cached': False, 'generated_at': now_iso, 'age_seconds': 0}
                 fast_fig_dict = wy_fig.to_dict()
