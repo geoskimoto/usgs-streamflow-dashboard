@@ -440,6 +440,64 @@ def test_a_forecast_fetch_failure_still_publishes_the_hydrograph(
     assert _forecast_traces(out["figure"]) == []
 
 
+def test_the_label_states_the_runs_issue_date_not_the_servers_date(
+        cache_dirs, monkeypatch):
+    """The label describes the run that was drawn, not the clock.
+
+    ``datetime.now().date()`` is the server's **UTC** date, and the nightly job
+    runs at 01:20 UTC — 17:20 PST on the *previous* Pacific day. For those eight
+    hours of every day the two dates differ, so stamping "today" would label the
+    thumbnail with tomorrow's date for exactly the window in which it is built.
+    Survived the first mutation run because every other test uses a run issued
+    today, where the two coincide.
+    """
+    vm = VisualizationManager()
+    _cache_a_base(vm)
+    old = _run_issued_pacific(-9, 1500.0)
+    monkeypatch.setattr(png_cache_manager, "select_current_day_run",
+                        lambda runs, now=None: old)
+
+    out = _published(monkeypatch, _dm([old]))
+
+    texts = _annotation_texts(out["figure"])
+    expected = (_pacific_now() - timedelta(days=9)).date().isoformat()
+    assert any(expected in t for t in texts), f"expected {expected} in {texts}"
+    assert not any(_pacific_now().date().isoformat() in t for t in texts), texts
+    assert not any(datetime.now().date().isoformat() in t for t in texts), texts
+    # and the publish guard agrees: the label matches what the trace records
+    assert png_cache_manager.undated_forecast_traces(out["figure"]) == []
+
+
+def test_the_cached_bases_own_furniture_is_stripped_from_the_thumbnail(
+        cache_dirs, monkeypatch):
+    """Only B8's label may be on the image, and no leftover vertical rule.
+
+    plotly 6 merges list layout properties **element-wise**, so
+    ``update_layout(annotations=[])`` is a no-op and
+    ``update_layout(shapes=[...])`` rewrites shape 0 from element 0 rather than
+    replacing the list — measured on plotly 6.5.2. A cached base carrying its
+    own annotation would therefore have kept it beside B8's label, and its
+    "Today" rule would have been rewritten into another shape instead of
+    removed. Inert today only because a B7 base carries neither.
+    """
+    vm = VisualizationManager()
+    base = vm.create_water_year_base(
+        site_id=SITE, current_year_data=_current_year(), statistics=_stats())
+    base.add_annotation(text="stale base caption", xref="paper", yref="paper",
+                        x=0.5, y=0.5, showarrow=False)
+    base.add_shape(type="line", x0=40, x1=40, y0=0, y1=1, yref="paper")
+    base.add_shape(type="rect", x0=10, x1=20, y0=0, y1=1, yref="paper")
+    plot_cache_manager.save(SITE, base)
+
+    out = _published(monkeypatch, _dm([_run_issued_pacific(0, 1500.0)]))
+
+    texts = _annotation_texts(out["figure"])
+    assert not any("stale base caption" in t for t in texts), texts
+    assert sum("issued" in t for t in texts) == 1, texts
+    kinds = [s.type for s in (out["figure"].layout.shapes or [])]
+    assert kinds == ["rect"], f"the vertical rule was not removed: {kinds}"
+
+
 # ---------------------------------------------------------------------------
 # A pipeline that has quietly stopped carrying forecasts must say so
 # ---------------------------------------------------------------------------

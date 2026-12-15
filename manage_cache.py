@@ -599,14 +599,20 @@ def _rebuild_png_one(site_id: str, dm, vm,
 
         # Strip the interactive furniture first, so the issue-date label added
         # with the forecast below is not cleared along with it.
-        fig.update_layout(
-            updatemenus=[],
-            annotations=[],
-            shapes=[
-                s for s in (fig.layout.shapes or [])
-                if not (getattr(s, "type", None) == "line"
-                        and getattr(s, "x0", None) == getattr(s, "x1", None))
-            ],
+        #
+        # Assigned directly rather than through update_layout: plotly 6 merges
+        # list layout properties ELEMENT-WISE, so `update_layout(annotations=[])`
+        # clears nothing and `update_layout(shapes=[filtered])` rewrites shape 0
+        # from element 0 instead of replacing the list — measured on 6.5.2, a
+        # two-shape figure came back as two copies of the survivor. A B7 cache
+        # entry carries neither, so this was inert, but it did not do what it
+        # said and this task now depends on it doing it.
+        fig.layout.annotations = []
+        fig.layout.updatemenus = []
+        fig.layout.shapes = tuple(
+            s for s in (fig.layout.shapes or [])
+            if not (getattr(s, "type", None) == "line"
+                    and getattr(s, "x0", None) == getattr(s, "x1", None))
         )
 
         # One forecast trace, dated, or none at all. Added before the axes are
