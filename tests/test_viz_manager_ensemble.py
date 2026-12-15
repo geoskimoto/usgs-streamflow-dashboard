@@ -412,6 +412,23 @@ def test_an_empty_frame_draws_nothing():
     assert len(_overlay(_entry(data=pd.DataFrame())).data) == 0
 
 
+def test_an_empty_frame_is_recorded_as_no_rows_not_as_an_internal_error(caplog):
+    """Third guard of the same shape as the missing-quantile one.
+
+    With the empty-frame check removed, `fc_df.copy()` then
+    `fc_data["datetime"]` raises on a frame with no columns and the generic
+    handler records reason='error'. Zero traces either way, so the recorded
+    reason is again the only discriminator. Audited and pinned here rather than
+    waiting for a mutation to find it.
+    """
+    with caplog.at_level(logging.WARNING):
+        fig = _overlay(_entry(data=pd.DataFrame()))
+    meta = (fig.layout.meta or {}).get("product_a", {})
+    assert len(fig.data) == 0
+    assert meta.get("reason") == "no_rows"
+    assert "Error adding Product A ensemble overlay" not in caplog.text
+
+
 def test_existing_traces_are_preserved():
     fig = go.Figure()
     fig.add_trace(go.Scatter(x=[1], y=[1], name="WY 2027 (Current)"))

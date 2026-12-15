@@ -208,11 +208,39 @@ def test_forecast_site_ids_is_empty_when_the_registry_is_unavailable(monkeypatch
 
     Guessing by stripping the prefix is how the camels_ namespace bit the
     consumer; returning nothing and saying so is the honest failure.
+
+    The empty return alone does **not** discriminate: without the early guard
+    the lookup table is simply empty, every key misses it, and the result is
+    the same empty set -- but the warning becomes "512 basin_key(s) ... are
+    absent from the basin registry", which reads as catastrophic data
+    corruption rather than "the registry call failed". An outage and a genuine
+    inconsistency between the two stores are different incidents and must not
+    share a message, so the two log assertions below are load-bearing. (Same
+    shape as the missing-quantile guard in the overlay: a broad downstream
+    fallback makes a narrow upstream guard invisible by outcome.)
     """
     adapter, _ = _adapter(monkeypatch, registry_basins, summary_body,
                           registry_status=500)
     with caplog.at_level(logging.WARNING):
         assert adapter.forecast_site_ids() == set()
+    assert "no basin registry" in caplog.text
+    assert "absent from the basin registry" not in caplog.text
+
+
+def test_an_empty_summary_body_is_not_cached(monkeypatch, registry_basins, caplog):
+    """A 200 OK carrying zero basins must not be cached either.
+
+    Distinct from the HTTP-failure path above: here the request succeeded, so
+    without the guard the empty list is written to the cache and the whole map
+    layer is black-holed for the full TTL. `latest_summary()` returns `[]`
+    with or without the guard, so the cache state is what discriminates.
+    """
+    adapter, _ = _adapter(monkeypatch, registry_basins,
+                          {"count": 0, "units": "cfs", "summary": True, "basins": []})
+    with caplog.at_level(logging.WARNING):
+        assert adapter.latest_summary() == []
+    assert adapter._summary_cache is None
+    assert "empty" in caplog.text.lower()
 
 
 def test_forecast_site_ids_matches_the_registry_codes(monkeypatch, registry_basins,
