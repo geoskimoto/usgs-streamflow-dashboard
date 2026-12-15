@@ -1040,6 +1040,85 @@ def update_date_selection(prev_clicks, next_clicks, picker_value, range_data, fc
     return store_val, date_str
 
 
+def product_a_badge(fig):
+    """Build the Product A freshness badge for a water-year figure.
+
+    Mirrors the source-label pattern of ``update_source_label`` above
+    ("Forecast: NWRFC — issued …") rather than inventing a second one.
+
+    Reads ``fig.layout.meta['product_a']``, which ``_add_ensemble_overlay``
+    writes when it draws the fan — **not** a fresh adapter call. The fast path
+    serves figures straight out of ``plot_cache_manager``, so a separately
+    fetched freshness block could be newer than the traces actually on screen.
+    That is ARCHITECTURE.md §6.6 one layer down: a forecast presented as more
+    current than it is. Deriving the badge from the figure makes the two
+    incapable of disagreeing.
+
+    Staleness is the service's determination (``stale``, against its own
+    ``stale_threshold_days``), never recomputed here from ``age_days``.
+
+    A figure with no ``product_a`` key at all was rendered before this layer
+    existed; it has no fan on it, so it reads as "no forecast". That understates
+    rather than overstating, and the cache rebuilds within a day.
+    """
+    meta = fig.layout.meta if isinstance(fig.layout.meta, dict) else {}
+    state = meta.get("product_a") or {}
+    issue_date = state.get("issue_date")
+
+    if not state.get("available") or not issue_date:
+        # Explicit, not silent. An unexplained absence of a forecast line is
+        # what let a 2026-09-11 forecast look current for three months.
+        return html.Div(
+            "No Product A forecast available for this basin",
+            className="text-muted",
+            style={'fontSize': '0.9em', 'fontWeight': 'normal'},
+        )
+
+    stale = bool(state.get("stale"))
+    age_days = state.get("age_days")
+    label = f"Product A — issued {issue_date}"
+    if stale and isinstance(age_days, int):
+        label += f" · {age_days} day{'s' if age_days != 1 else ''} old"
+
+    detail = []
+    if stale:
+        reason = state.get("stale_reason")
+        if reason:
+            detail.append(str(reason))
+        missing = state.get("missing_issue_dates") or []
+        if missing:
+            detail.append(f"{len(missing)} missing issue dates")
+
+    # The service's own wording for what the five quantiles are, surfaced
+    # rather than paraphrased.
+    basis = state.get("quantile_basis")
+    members = state.get("n_members_means")
+    tooltip = " · ".join(str(t) for t in (basis, members) if t)
+
+    children = [
+        dbc.Badge(
+            label,
+            color="warning" if stale else "success",
+            className="me-2",
+            title=tooltip,
+            style={'fontSize': '0.8em'},
+        )
+    ]
+    if detail:
+        children.append(html.Span(
+            " — ".join(detail),
+            className="text-muted",
+            style={'fontSize': '0.85em'},
+        ))
+    if tooltip:
+        children.append(html.Small(
+            tooltip,
+            className="text-muted d-block",
+            style={'fontSize': '0.75em'},
+        ))
+    return html.Div(children, style={'fontWeight': 'normal'})
+
+
 def apply_product_a_filter(gauges, product_a_site_ids):
     """Narrow the gauge table to the stations Product A currently forecasts.
 
@@ -1643,6 +1722,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
     precip_runoff_data = data_manager.convert_forecast_runs(
         _precip_adapter.get_forecasts(selected_gauge, num_runs=5), flow_unit)
     blended_data = data_manager.get_blended_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
+    ensemble_data = data_manager.get_ensemble_forecasts(selected_gauge, display_unit=flow_unit)
 
     # ── Water year plot: fast vs full-history paths ───────────────────────
     fast_fig_dict = None
@@ -1663,6 +1743,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
             resid_cast_data=resid_cast_data,
             precip_runoff_data=precip_runoff_data,
             blended_data=blended_data,
+            ensemble_data=ensemble_data,
             history_mode=history_mode,
             unit=flow_unit,
         )
@@ -1702,6 +1783,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     resid_cast_data=resid_cast_data,
                     precip_runoff_data=precip_runoff_data,
                     blended_data=blended_data,
+                    ensemble_data=ensemble_data,
                     history_mode='all',
                     unit=flow_unit,
                 )
@@ -1717,6 +1799,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     resid_cast_data=resid_cast_data,
                     precip_runoff_data=precip_runoff_data,
                     blended_data=blended_data,
+                    ensemble_data=ensemble_data,
                     data_manager=data_manager,
                     unit=flow_unit,
                 )
@@ -1755,6 +1838,11 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                          style={'fontWeight': 'bold'}),
                 html.Div(f"Data Source: {data_source_text}",
                          style={'fontSize': '0.9em', 'fontWeight': 'normal', 'color': '#6c757d'}),
+                # Age of the Product A forecast drawn on *this* figure, or an
+                # explicit "no forecast" note. Read off the figure so a plot
+                # served from plot_cache_manager can never be badged fresher
+                # than the traces it actually carries.
+                product_a_badge(fig),
             ]),
             dbc.CardBody([dcc.Graph(**graph_kwargs)])
         ], className="mb-3")
