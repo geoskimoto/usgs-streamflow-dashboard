@@ -25,7 +25,9 @@ REQUIRED_IDS = [
     "map-hover-tooltip-img",
     # filters
     "search-input", "clear-search", "forecast-filter", "resid-cast-filter",
-    "ealstm-filter", "station-status-filter", "state-filter",
+    # product-a-filter replaced ealstm-filter (task B5): Product A supersedes
+    # the EA-LSTM map layer — 512 basins vs 37, and zero live ones in production.
+    "product-a-filter", "station-status-filter", "state-filter",
     "drainage-area-filter", "basin-filter", "huc-filter", "results-count",
 ]
 

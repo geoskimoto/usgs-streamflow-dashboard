@@ -1040,6 +1040,23 @@ def update_date_selection(prev_clicks, next_clicks, picker_value, range_data, fc
     return store_val, date_str
 
 
+def apply_product_a_filter(gauges, product_a_site_ids):
+    """Narrow the gauge table to the stations Product A currently forecasts.
+
+    An empty id set narrows to **nothing**, never to everything: an outage or a
+    zero-coverage day must not silently present all 10,000+ gauges as having an
+    ensemble forecast. Same shape as the three filters above it.
+
+    This replaces the EA-LSTM filter, which read
+    config/resid_cast_stations.json. In production that file has zero
+    ``ealstm_available: true`` entries, so the toggle it backed empties the map
+    — the layer being superseded here is already inert.
+    """
+    if product_a_site_ids:
+        return gauges[gauges['site_id'].isin(product_a_site_ids)]
+    return pd.DataFrame(columns=gauges.columns)
+
+
 @app.callback(
     [Output('gauge-map', 'figure'),
      Output('gauge-count-badge', 'children'),
@@ -1057,7 +1074,7 @@ def update_date_selection(prev_clicks, next_clicks, picker_value, range_data, fc
      Input('station-status-filter', 'value'),
      Input('forecast-filter', 'value'),
      Input('resid-cast-filter', 'value'),
-     Input('ealstm-filter', 'value'),
+     Input('product-a-filter', 'value'),
      Input('percentile-bands-store', 'data'),
      Input('dark-mode-store', 'data')],
     [State('selected-gauge-store', 'data'),
@@ -1065,7 +1082,7 @@ def update_date_selection(prev_clicks, next_clicks, picker_value, range_data, fc
 )
 def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin_boundaries, search_text, states,
                                      drainage_range, basins, hucs, show_realtime_only, station_status, show_forecast_only,
-                                     show_resid_cast_only, show_ealstm_only, percentile_bands, dark_mode, selected_gauge, pathname=None):
+                                     show_resid_cast_only, show_product_a_only, percentile_bands, dark_mode, selected_gauge, pathname=None):
     """Update the gauge map based on simplified filters."""
     if is_station_page(pathname):
         # Station page hides the map; skip the rebuild. (The URL is known by the time gauges load.)
@@ -1176,16 +1193,16 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
         except Exception as e:
             logger.warning(f"Error filtering by ResidCast stations: {e}")
 
-    # EA-LSTM precip-runoff forecast filter — 37 CAMELS-overlap basins
-    if show_ealstm_only:
+    # Product A ensemble forecast filter — 512 basins, replacing the EA-LSTM
+    # layer this supersedes. The available set comes from the API's bulk
+    # /latest/?summary=true (one request), not from config/resid_cast_stations.json.
+    if show_product_a_only:
         try:
-            ealstm_ids = data_manager.get_ealstm_station_ids()
-            if ealstm_ids:
-                filtered_gauges = filtered_gauges[filtered_gauges['site_id'].isin(ealstm_ids)]
-            else:
-                filtered_gauges = pd.DataFrame()
+            filtered_gauges = apply_product_a_filter(
+                filtered_gauges, data_manager.get_product_a_station_ids()
+            )
         except Exception as e:
-            logger.warning(f"Error filtering by EA-LSTM stations: {e}")
+            logger.warning(f"Error filtering by Product A stations: {e}")
 
     # Create map figure
     if len(filtered_gauges) > 0:

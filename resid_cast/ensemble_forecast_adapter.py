@@ -56,6 +56,9 @@ from .basin_identity import BasinIdentityIndex
 logger = logging.getLogger(__name__)
 
 _TIMEOUT = 10
+#: The bulk summary is ~97 KB for 512 basins; give it more room than a single
+#: basin's forecast without letting a hung service block a page render.
+_SUMMARY_TIMEOUT = 30
 _API_PREFIX = "/api/v1/ensemble-forecasts"
 
 #: The live service caps ``limit`` at 500 while ``count`` is 512, so a single
@@ -101,6 +104,12 @@ class EnsembleForecastAdapter:
         self._registry_cache_time: float = 0.0
         self._registry_cache_ttl: int = 3600
         self._identity_index: BasinIdentityIndex | None = None
+
+        # Bulk /latest/?summary=true cache. Shorter TTL than the registry: the
+        # registry changes when basins are added, this changes every issue.
+        self._summary_cache: list[dict[str, Any]] | None = None
+        self._summary_cache_time: float = 0.0
+        self._summary_cache_ttl: int = 900
 
     # -- configuration --------------------------------------------------------
 
@@ -194,6 +203,145 @@ class EnsembleForecastAdapter:
         return {
             str(b["agency_code"]) for b in registry if b.get("agency_code")
         }
+
+    # -- the bulk current-forecast summary (the map layer) --------------------
+
+    def latest_summary(self) -> list[dict[str, Any]]:
+        """Every basin's current run in one request, cached in-process.
+
+        ``GET /latest/?units=cfs&summary=true`` returns all 512 basins in 97 KB
+        as ``{basin_key, issue_date, age_days, stale, stale_reason, status,
+        summary_lead, area_km2_used, mean_cfs}``. Colouring 512 map points is
+        one request, not 512.
+
+        ``?units=cfs`` for the same reason as the per-basin call: the server
+        converts with the *run's own* ``area_km2_used``, which is a per-run
+        snapshot. A client converting locally against the current registry area
+        would silently rewrite historical runs whenever the registry changes,
+        because it cannot know what area a past run was produced against.
+
+        Returns ``[]`` on failure and does **not** cache that failure -- caching
+        an empty summary would black-hole the whole map layer for the TTL.
+        """
+        if not self._api_url:
+            return []
+
+        now = time.time()
+        if (
+            self._summary_cache is not None
+            and now - self._summary_cache_time < self._summary_cache_ttl
+        ):
+            return self._summary_cache
+
+        url = f"{self._api_url}{_API_PREFIX}/latest/"
+        try:
+            resp = self._session.get(
+                url,
+                params={"units": "cfs", "summary": "true"},
+                timeout=_SUMMARY_TIMEOUT,
+            )
+            resp.raise_for_status()
+            payload = resp.json() or {}
+        except Exception as exc:
+            logger.warning("EnsembleForecastAdapter latest summary failed: %s", exc)
+            return []
+
+        basins = payload.get("basins") or []
+        if not basins:
+            logger.warning("EnsembleForecastAdapter: latest summary came back empty")
+            return []
+
+        # This endpoint is not paginated and ignores ?limit, so a short body
+        # cannot be paged around -- it has to be said out loud. The /basins/
+        # route returns 500 of 512 with a 200 OK, and the same silent shortfall
+        # here would drop basins off the map with nothing reported.
+        total = payload.get("count")
+        if isinstance(total, int) and len(basins) < total:
+            logger.warning(
+                "EnsembleForecastAdapter: latest summary returned %d of %d "
+                "basins it reports; %d basins will have no map coverage",
+                len(basins), total, total - len(basins),
+            )
+
+        units = payload.get("units")
+        if units != "cfs":
+            logger.warning(
+                "EnsembleForecastAdapter: latest summary returned units=%r, "
+                "expected 'cfs'; dropping rather than mislabelling values",
+                units,
+            )
+            return []
+
+        self._summary_cache = basins
+        self._summary_cache_time = now
+        return basins
+
+    def forecast_site_ids(self) -> set[str]:
+        """Gauge codes that have a *current, renderable* Product A forecast.
+
+        This is the map-filter set, and it is narrower than
+        :meth:`station_usgs_ids` (the registry): a basin is only offered if its
+        current run has an ``issue_date``, a non-blocking status and a
+        non-negative mean.
+
+        Stale runs ARE included -- they render with their age. Hiding them is
+        precisely what let a three-month-old forecast pass as current.
+
+        ``basin_key`` -> gauge code goes through the registry, never through
+        string surgery on the key: 5 of 512 keys are ``camels_`` rather than
+        ``hysets_``, and that namespace has already broken one consumer.
+        """
+        summary = self.latest_summary()
+        if not summary:
+            return set()
+
+        registry = self.basins()
+        if not registry:
+            logger.warning(
+                "EnsembleForecastAdapter: have %d current forecasts but no basin "
+                "registry to resolve their gauge codes; map layer will be empty",
+                len(summary),
+            )
+            return set()
+
+        code_by_key = {
+            str(b.get("basin_key")): str(b.get("agency_code"))
+            for b in registry
+            if b.get("basin_key") and b.get("agency_code")
+        }
+
+        site_ids: set[str] = set()
+        unknown_keys: list[str] = []
+        negative_keys: list[str] = []
+        for row in summary:
+            key = str(row.get("basin_key") or "")
+            if row.get("status") in _DROP_STATUSES:
+                continue
+            if not row.get("issue_date"):
+                continue
+            mean = row.get("mean_cfs")
+            if isinstance(mean, (int, float)) and mean < 0:
+                negative_keys.append(key)
+                continue
+            code = code_by_key.get(key)
+            if code is None:
+                unknown_keys.append(key)
+                continue
+            site_ids.add(code)
+
+        if negative_keys:
+            logger.warning(
+                "EnsembleForecastAdapter: %d basin(s) excluded from the map -- "
+                "negative mean discharge in the current run: %s",
+                len(negative_keys), ", ".join(sorted(negative_keys)[:10]),
+            )
+        if unknown_keys:
+            logger.warning(
+                "EnsembleForecastAdapter: %d basin_key(s) in the current summary "
+                "are absent from the basin registry: %s",
+                len(unknown_keys), ", ".join(sorted(unknown_keys)[:10]),
+            )
+        return site_ids
 
     def basin_key_for_site(self, site_id: str | int, agency: str = "USGS") -> str | None:
         """Map a dashboard site id to a Product A ``basin_key``, or None."""
