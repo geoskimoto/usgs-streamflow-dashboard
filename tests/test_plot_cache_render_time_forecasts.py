@@ -538,6 +538,38 @@ def test_the_absent_product_a_state_is_recorded_by_the_render_time_half():
 
 
 # ---------------------------------------------------------------------------
+# The nightly warmer is the other writer, and the one that matters most
+# ---------------------------------------------------------------------------
+
+def test_the_cache_warmer_caches_a_figure_with_no_forecast_on_it(cache_dir):
+    """``manage_cache.py rebuild_plots`` populates production's cache at 01:00.
+
+    It is the writer that matters most: it runs ``--force`` over the ~226 NWRFC
+    stations, so whatever shape it writes is the shape production serves all
+    day. If it bakes the overlays back in, every other guard here is moot.
+    """
+    import manage_cache as mc
+    from usgs_dashboard.components.viz_manager import get_visualization_manager
+
+    dm = MagicMock()
+    dm.get_current_year_data.return_value = _current_year()
+    dm.get_flow_statistics.return_value = _stats()
+    dm.get_realtime_data.return_value = pd.DataFrame()
+    # If the warmer still asked for forecasts it would get a real run back, so a
+    # figure with no forecast trace on it is not an artefact of an empty mock.
+    dm.get_forecast_data.return_value = _nwrfc_run("2026-12-14", 1000.0)
+    dm.get_resid_cast_forecasts.return_value = _resid_run("2026-12-14", 1001.0)
+
+    site, status, _ = mc._rebuild_plot_one(SITE, dm, get_visualization_manager(),
+                                           force=True)
+    assert status == "rebuilt", status
+
+    fig_dict, _ = plot_cache_manager.get(SITE)
+    assert fig_dict is not None
+    assert _forecast_traces(go.Figure(fig_dict)) == []
+
+
+# ---------------------------------------------------------------------------
 # The cache must keep its value for the historical series
 # ---------------------------------------------------------------------------
 
