@@ -1,0 +1,3591 @@
+{
+ "count": 512,
+ "captured_from": "http://127.0.0.1:8002/api/v1/ensemble-forecasts/basins/?limit=1000",
+ "captured_at": "2026-12-15",
+ "basins": [
+  {
+   "basin_key": "camels_12381400",
+   "agency": "USGS",
+   "agency_code": "12381400",
+   "nwrfc_id": "ARLM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "camels_13083000",
+   "agency": "USGS",
+   "agency_code": "13083000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "camels_13161500",
+   "agency": "USGS",
+   "agency_code": "13161500",
+   "nwrfc_id": "BRON2",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "camels_13240000",
+   "agency": "USGS",
+   "agency_code": "13240000",
+   "nwrfc_id": "LFPI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "camels_13313000",
+   "agency": "USGS",
+   "agency_code": "13313000",
+   "nwrfc_id": "JOHI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NA002",
+   "agency": "WSC",
+   "agency_code": "08NA002",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NA006",
+   "agency": "WSC",
+   "agency_code": "08NA006",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NB005",
+   "agency": "WSC",
+   "agency_code": "08NB005",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NB012",
+   "agency": "WSC",
+   "agency_code": "08NB012",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NB014",
+   "agency": "WSC",
+   "agency_code": "08NB014",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NB016",
+   "agency": "WSC",
+   "agency_code": "08NB016",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NB019",
+   "agency": "WSC",
+   "agency_code": "08NB019",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NC004",
+   "agency": "WSC",
+   "agency_code": "08NC004",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08ND012",
+   "agency": "WSC",
+   "agency_code": "08ND012",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08ND013",
+   "agency": "WSC",
+   "agency_code": "08ND013",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08ND019",
+   "agency": "WSC",
+   "agency_code": "08ND019",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE006",
+   "agency": "WSC",
+   "agency_code": "08NE006",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE008",
+   "agency": "WSC",
+   "agency_code": "08NE008",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE039",
+   "agency": "WSC",
+   "agency_code": "08NE039",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE074",
+   "agency": "WSC",
+   "agency_code": "08NE074",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE077",
+   "agency": "WSC",
+   "agency_code": "08NE077",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE087",
+   "agency": "WSC",
+   "agency_code": "08NE087",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE110",
+   "agency": "WSC",
+   "agency_code": "08NE110",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NE114",
+   "agency": "WSC",
+   "agency_code": "08NE114",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NF001",
+   "agency": "WSC",
+   "agency_code": "08NF001",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NG065",
+   "agency": "WSC",
+   "agency_code": "08NG065",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NG076",
+   "agency": "WSC",
+   "agency_code": "08NG076",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NG077",
+   "agency": "WSC",
+   "agency_code": "08NG077",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH005",
+   "agency": "WSC",
+   "agency_code": "08NH005",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH006",
+   "agency": "WSC",
+   "agency_code": "08NH006",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH007",
+   "agency": "WSC",
+   "agency_code": "08NH007",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH016",
+   "agency": "WSC",
+   "agency_code": "08NH016",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH032",
+   "agency": "WSC",
+   "agency_code": "08NH032",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH084",
+   "agency": "WSC",
+   "agency_code": "08NH084",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH115",
+   "agency": "WSC",
+   "agency_code": "08NH115",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH119",
+   "agency": "WSC",
+   "agency_code": "08NH119",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH120",
+   "agency": "WSC",
+   "agency_code": "08NH120",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH130",
+   "agency": "WSC",
+   "agency_code": "08NH130",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH132",
+   "agency": "WSC",
+   "agency_code": "08NH132",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NH138",
+   "agency": "WSC",
+   "agency_code": "08NH138",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NJ013",
+   "agency": "WSC",
+   "agency_code": "08NJ013",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NJ026",
+   "agency": "WSC",
+   "agency_code": "08NJ026",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NJ061",
+   "agency": "WSC",
+   "agency_code": "08NJ061",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NJ130",
+   "agency": "WSC",
+   "agency_code": "08NJ130",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NJ160",
+   "agency": "WSC",
+   "agency_code": "08NJ160",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NJ168",
+   "agency": "WSC",
+   "agency_code": "08NJ168",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NK002",
+   "agency": "WSC",
+   "agency_code": "08NK002",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NK016",
+   "agency": "WSC",
+   "agency_code": "08NK016",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NK018",
+   "agency": "WSC",
+   "agency_code": "08NK018",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NK022",
+   "agency": "WSC",
+   "agency_code": "08NK022",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NK026",
+   "agency": "WSC",
+   "agency_code": "08NK026",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL004",
+   "agency": "WSC",
+   "agency_code": "08NL004",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL007",
+   "agency": "WSC",
+   "agency_code": "08NL007",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL024",
+   "agency": "WSC",
+   "agency_code": "08NL024",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL038",
+   "agency": "WSC",
+   "agency_code": "08NL038",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL050",
+   "agency": "WSC",
+   "agency_code": "08NL050",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL069",
+   "agency": "WSC",
+   "agency_code": "08NL069",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL070",
+   "agency": "WSC",
+   "agency_code": "08NL070",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL071",
+   "agency": "WSC",
+   "agency_code": "08NL071",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NL076",
+   "agency": "WSC",
+   "agency_code": "08NL076",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NM142",
+   "agency": "WSC",
+   "agency_code": "08NM142",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NM171",
+   "agency": "WSC",
+   "agency_code": "08NM171",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NM173",
+   "agency": "WSC",
+   "agency_code": "08NM173",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NM174",
+   "agency": "WSC",
+   "agency_code": "08NM174",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NM240",
+   "agency": "WSC",
+   "agency_code": "08NM240",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NN002",
+   "agency": "WSC",
+   "agency_code": "08NN002",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NN012",
+   "agency": "WSC",
+   "agency_code": "08NN012",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NN013",
+   "agency": "WSC",
+   "agency_code": "08NN013",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NN015",
+   "agency": "WSC",
+   "agency_code": "08NN015",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NN019",
+   "agency": "WSC",
+   "agency_code": "08NN019",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NN023",
+   "agency": "WSC",
+   "agency_code": "08NN023",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NN028",
+   "agency": "WSC",
+   "agency_code": "08NN028",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NP001",
+   "agency": "WSC",
+   "agency_code": "08NP001",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_08NP004",
+   "agency": "WSC",
+   "agency_code": "08NP004",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_10393500",
+   "agency": "USGS",
+   "agency_code": "10393500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_10396000",
+   "agency": "USGS",
+   "agency_code": "10396000",
+   "nwrfc_id": "DONO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12010000",
+   "agency": "USGS",
+   "agency_code": "12010000",
+   "nwrfc_id": "NASW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12013500",
+   "agency": "USGS",
+   "agency_code": "12013500",
+   "nwrfc_id": "WILW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12020000",
+   "agency": "USGS",
+   "agency_code": "12020000",
+   "nwrfc_id": "DOTW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12020525",
+   "agency": "USGS",
+   "agency_code": "12020525",
+   "nwrfc_id": "ELCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12020800",
+   "agency": "USGS",
+   "agency_code": "12020800",
+   "nwrfc_id": "SCWW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12024000",
+   "agency": "USGS",
+   "agency_code": "12024000",
+   "nwrfc_id": "SFNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12024400",
+   "agency": "USGS",
+   "agency_code": "12024400",
+   "nwrfc_id": "NFFW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12025000",
+   "agency": "USGS",
+   "agency_code": "12025000",
+   "nwrfc_id": "NEWW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12025310",
+   "agency": "USGS",
+   "agency_code": "12025310",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12025700",
+   "agency": "USGS",
+   "agency_code": "12025700",
+   "nwrfc_id": "VALW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12026150",
+   "agency": "USGS",
+   "agency_code": "12026150",
+   "nwrfc_id": "SKMW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12026400",
+   "agency": "USGS",
+   "agency_code": "12026400",
+   "nwrfc_id": "BCDW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12027500",
+   "agency": "USGS",
+   "agency_code": "12027500",
+   "nwrfc_id": "CGMW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12031000",
+   "agency": "USGS",
+   "agency_code": "12031000",
+   "nwrfc_id": "CRPW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12035000",
+   "agency": "USGS",
+   "agency_code": "12035000",
+   "nwrfc_id": "SATW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12035002",
+   "agency": "USGS",
+   "agency_code": "12035002",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12036000",
+   "agency": "USGS",
+   "agency_code": "12036000",
+   "nwrfc_id": "WYAW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12037400",
+   "agency": "USGS",
+   "agency_code": "12037400",
+   "nwrfc_id": "MNSW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12039005",
+   "agency": "USGS",
+   "agency_code": "12039005",
+   "nwrfc_id": "HMRW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12039500",
+   "agency": "USGS",
+   "agency_code": "12039500",
+   "nwrfc_id": "QLTW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12040500",
+   "agency": "USGS",
+   "agency_code": "12040500",
+   "nwrfc_id": "QUEW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12041200",
+   "agency": "USGS",
+   "agency_code": "12041200",
+   "nwrfc_id": "HORW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12042800",
+   "agency": "USGS",
+   "agency_code": "12042800",
+   "nwrfc_id": "BGFW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12043000",
+   "agency": "USGS",
+   "agency_code": "12043000",
+   "nwrfc_id": "CALW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12043163",
+   "agency": "USGS",
+   "agency_code": "12043163",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12043300",
+   "agency": "USGS",
+   "agency_code": "12043300",
+   "nwrfc_id": "HOKW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12044900",
+   "agency": "USGS",
+   "agency_code": "12044900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12048000",
+   "agency": "USGS",
+   "agency_code": "12048000",
+   "nwrfc_id": "DRSW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12049000",
+   "agency": "USGS",
+   "agency_code": "12049000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12054000",
+   "agency": "USGS",
+   "agency_code": "12054000",
+   "nwrfc_id": "DKBW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12056500",
+   "agency": "USGS",
+   "agency_code": "12056500",
+   "nwrfc_id": "SKOW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12058800",
+   "agency": "USGS",
+   "agency_code": "12058800",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12060500",
+   "agency": "USGS",
+   "agency_code": "12060500",
+   "nwrfc_id": "SSUW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12069550",
+   "agency": "USGS",
+   "agency_code": "12069550",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12073500",
+   "agency": "USGS",
+   "agency_code": "12073500",
+   "nwrfc_id": "HUGW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12076800",
+   "agency": "USGS",
+   "agency_code": "12076800",
+   "nwrfc_id": "GBCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12079000",
+   "agency": "USGS",
+   "agency_code": "12079000",
+   "nwrfc_id": "DSRW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12080010",
+   "agency": "USGS",
+   "agency_code": "12080010",
+   "nwrfc_id": "DSEW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12082500",
+   "agency": "USGS",
+   "agency_code": "12082500",
+   "nwrfc_id": "NISW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12083000",
+   "agency": "USGS",
+   "agency_code": "12083000",
+   "nwrfc_id": "MCMW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12087000",
+   "agency": "USGS",
+   "agency_code": "12087000",
+   "nwrfc_id": "MLGW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12088000",
+   "agency": "USGS",
+   "agency_code": "12088000",
+   "nwrfc_id": "OHCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12090500",
+   "agency": "USGS",
+   "agency_code": "12090500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12091290",
+   "agency": "USGS",
+   "agency_code": "12091290",
+   "nwrfc_id": "LSTW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12092000",
+   "agency": "USGS",
+   "agency_code": "12092000",
+   "nwrfc_id": "ELEW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12093500",
+   "agency": "USGS",
+   "agency_code": "12093500",
+   "nwrfc_id": "ORTW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12094000",
+   "agency": "USGS",
+   "agency_code": "12094000",
+   "nwrfc_id": "FFXW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12095000",
+   "agency": "USGS",
+   "agency_code": "12095000",
+   "nwrfc_id": "SPEW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12096500",
+   "agency": "USGS",
+   "agency_code": "12096500",
+   "nwrfc_id": "ALDW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12097500",
+   "agency": "USGS",
+   "agency_code": "12097500",
+   "nwrfc_id": "GRNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12097850",
+   "agency": "USGS",
+   "agency_code": "12097850",
+   "nwrfc_id": "MMIW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12098500",
+   "agency": "USGS",
+   "agency_code": "12098500",
+   "nwrfc_id": "MMDW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12099200",
+   "agency": "USGS",
+   "agency_code": "12099200",
+   "nwrfc_id": "WBCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12100000",
+   "agency": "USGS",
+   "agency_code": "12100000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12100490",
+   "agency": "USGS",
+   "agency_code": "12100490",
+   "nwrfc_id": "WRAW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12100496",
+   "agency": "USGS",
+   "agency_code": "12100496",
+   "nwrfc_id": "WABW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12101500",
+   "agency": "USGS",
+   "agency_code": "12101500",
+   "nwrfc_id": "PUYW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12102190",
+   "agency": "USGS",
+   "agency_code": "12102190",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12108500",
+   "agency": "USGS",
+   "agency_code": "12108500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12113000",
+   "agency": "USGS",
+   "agency_code": "12113000",
+   "nwrfc_id": "AUBW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12113347",
+   "agency": "USGS",
+   "agency_code": "12113347",
+   "nwrfc_id": "MKEW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12114500",
+   "agency": "USGS",
+   "agency_code": "12114500",
+   "nwrfc_id": "CBCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12115000",
+   "agency": "USGS",
+   "agency_code": "12115000",
+   "nwrfc_id": "CRRW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12115500",
+   "agency": "USGS",
+   "agency_code": "12115500",
+   "nwrfc_id": "REXW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12115700",
+   "agency": "USGS",
+   "agency_code": "12115700",
+   "nwrfc_id": "BLCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12117000",
+   "agency": "USGS",
+   "agency_code": "12117000",
+   "nwrfc_id": "TAYW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12120600",
+   "agency": "USGS",
+   "agency_code": "12120600",
+   "nwrfc_id": "ISQW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12121600",
+   "agency": "USGS",
+   "agency_code": "12121600",
+   "nwrfc_id": "ISSW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12125200",
+   "agency": "USGS",
+   "agency_code": "12125200",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12134500",
+   "agency": "USGS",
+   "agency_code": "12134500",
+   "nwrfc_id": "GLBW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12137290",
+   "agency": "USGS",
+   "agency_code": "12137290",
+   "nwrfc_id": "SULW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12137800",
+   "agency": "USGS",
+   "agency_code": "12137800",
+   "nwrfc_id": "SLNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12141300",
+   "agency": "USGS",
+   "agency_code": "12141300",
+   "nwrfc_id": "TANW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12142000",
+   "agency": "USGS",
+   "agency_code": "12142000",
+   "nwrfc_id": "SNQW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12143400",
+   "agency": "USGS",
+   "agency_code": "12143400",
+   "nwrfc_id": "GARW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12143600",
+   "agency": "USGS",
+   "agency_code": "12143600",
+   "nwrfc_id": "SFSW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12144000",
+   "agency": "USGS",
+   "agency_code": "12144000",
+   "nwrfc_id": "SSNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12144500",
+   "agency": "USGS",
+   "agency_code": "12144500",
+   "nwrfc_id": "SQUW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12145500",
+   "agency": "USGS",
+   "agency_code": "12145500",
+   "nwrfc_id": "RAGW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12147500",
+   "agency": "USGS",
+   "agency_code": "12147500",
+   "nwrfc_id": "NFTW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12147600",
+   "agency": "USGS",
+   "agency_code": "12147600",
+   "nwrfc_id": "IDXW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12149000",
+   "agency": "USGS",
+   "agency_code": "12149000",
+   "nwrfc_id": "CRNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12150800",
+   "agency": "USGS",
+   "agency_code": "12150800",
+   "nwrfc_id": "MROW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12155300",
+   "agency": "USGS",
+   "agency_code": "12155300",
+   "nwrfc_id": "PILW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12157250",
+   "agency": "USGS",
+   "agency_code": "12157250",
+   "nwrfc_id": "MNCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12158010",
+   "agency": "USGS",
+   "agency_code": "12158010",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12158040",
+   "agency": "USGS",
+   "agency_code": "12158040",
+   "nwrfc_id": "TLCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12167000",
+   "agency": "USGS",
+   "agency_code": "12167000",
+   "nwrfc_id": "ARGW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12172000",
+   "agency": "USGS",
+   "agency_code": "12172000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12173500",
+   "agency": "USGS",
+   "agency_code": "12173500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12175500",
+   "agency": "USGS",
+   "agency_code": "12175500",
+   "nwrfc_id": "THNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12178100",
+   "agency": "USGS",
+   "agency_code": "12178100",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12179900",
+   "agency": "USGS",
+   "agency_code": "12179900",
+   "nwrfc_id": "BCNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12182500",
+   "agency": "USGS",
+   "agency_code": "12182500",
+   "nwrfc_id": "CSCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12186000",
+   "agency": "USGS",
+   "agency_code": "12186000",
+   "nwrfc_id": "WCHW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12187500",
+   "agency": "USGS",
+   "agency_code": "12187500",
+   "nwrfc_id": "SKDW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12189500",
+   "agency": "USGS",
+   "agency_code": "12189500",
+   "nwrfc_id": "SAKW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12193400",
+   "agency": "USGS",
+   "agency_code": "12193400",
+   "nwrfc_id": "SHAW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12193500",
+   "agency": "USGS",
+   "agency_code": "12193500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12199600",
+   "agency": "USGS",
+   "agency_code": "12199600",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12200500",
+   "agency": "USGS",
+   "agency_code": "12200500",
+   "nwrfc_id": "MVEW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12200684",
+   "agency": "USGS",
+   "agency_code": "12200684",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12200701",
+   "agency": "USGS",
+   "agency_code": "12200701",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12201500",
+   "agency": "USGS",
+   "agency_code": "12201500",
+   "nwrfc_id": "SMRW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12201950",
+   "agency": "USGS",
+   "agency_code": "12201950",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12201960",
+   "agency": "USGS",
+   "agency_code": "12201960",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12202300",
+   "agency": "USGS",
+   "agency_code": "12202300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12202310",
+   "agency": "USGS",
+   "agency_code": "12202310",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12205000",
+   "agency": "USGS",
+   "agency_code": "12205000",
+   "nwrfc_id": "NFNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12206900",
+   "agency": "USGS",
+   "agency_code": "12206900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12207750",
+   "agency": "USGS",
+   "agency_code": "12207750",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12207850",
+   "agency": "USGS",
+   "agency_code": "12207850",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12208000",
+   "agency": "USGS",
+   "agency_code": "12208000",
+   "nwrfc_id": "MFNW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12209000",
+   "agency": "USGS",
+   "agency_code": "12209000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12209490",
+   "agency": "USGS",
+   "agency_code": "12209490",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12210000",
+   "agency": "USGS",
+   "agency_code": "12210000",
+   "nwrfc_id": "NSSW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12210500",
+   "agency": "USGS",
+   "agency_code": "12210500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12210700",
+   "agency": "USGS",
+   "agency_code": "12210700",
+   "nwrfc_id": "NRKW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12210900",
+   "agency": "USGS",
+   "agency_code": "12210900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12213100",
+   "agency": "USGS",
+   "agency_code": "12213100",
+   "nwrfc_id": "NKSW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12214500",
+   "agency": "USGS",
+   "agency_code": "12214500",
+   "nwrfc_id": "SUMW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12301300",
+   "agency": "USGS",
+   "agency_code": "12301300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12302055",
+   "agency": "USGS",
+   "agency_code": "12302055",
+   "nwrfc_id": "FISM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323600",
+   "agency": "USGS",
+   "agency_code": "12323600",
+   "nwrfc_id": "OPPM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323670",
+   "agency": "USGS",
+   "agency_code": "12323670",
+   "nwrfc_id": "MCAM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323700",
+   "agency": "USGS",
+   "agency_code": "12323700",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323710",
+   "agency": "USGS",
+   "agency_code": "12323710",
+   "nwrfc_id": "WCAM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323720",
+   "agency": "USGS",
+   "agency_code": "12323720",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323760",
+   "agency": "USGS",
+   "agency_code": "12323760",
+   "nwrfc_id": "ANDM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323770",
+   "agency": "USGS",
+   "agency_code": "12323770",
+   "nwrfc_id": "WSPM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323840",
+   "agency": "USGS",
+   "agency_code": "12323840",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12323850",
+   "agency": "USGS",
+   "agency_code": "12323850",
+   "nwrfc_id": "LCGM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12324200",
+   "agency": "USGS",
+   "agency_code": "12324200",
+   "nwrfc_id": "DLGM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12324400",
+   "agency": "USGS",
+   "agency_code": "12324400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12324590",
+   "agency": "USGS",
+   "agency_code": "12324590",
+   "nwrfc_id": "LBFM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12324680",
+   "agency": "USGS",
+   "agency_code": "12324680",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12330000",
+   "agency": "USGS",
+   "agency_code": "12330000",
+   "nwrfc_id": "BMXM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12331500",
+   "agency": "USGS",
+   "agency_code": "12331500",
+   "nwrfc_id": "FCKM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12331800",
+   "agency": "USGS",
+   "agency_code": "12331800",
+   "nwrfc_id": "DRMM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12332000",
+   "agency": "USGS",
+   "agency_code": "12332000",
+   "nwrfc_id": "MFRM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12334510",
+   "agency": "USGS",
+   "agency_code": "12334510",
+   "nwrfc_id": "RCCM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12334550",
+   "agency": "USGS",
+   "agency_code": "12334550",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12335100",
+   "agency": "USGS",
+   "agency_code": "12335100",
+   "nwrfc_id": "BLAM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12335500",
+   "agency": "USGS",
+   "agency_code": "12335500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12338300",
+   "agency": "USGS",
+   "agency_code": "12338300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12340000",
+   "agency": "USGS",
+   "agency_code": "12340000",
+   "nwrfc_id": "BONM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12340500",
+   "agency": "USGS",
+   "agency_code": "12340500",
+   "nwrfc_id": "ABOM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12343400",
+   "agency": "USGS",
+   "agency_code": "12343400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12344000",
+   "agency": "USGS",
+   "agency_code": "12344000",
+   "nwrfc_id": "DARM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12346500",
+   "agency": "USGS",
+   "agency_code": "12346500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12350250",
+   "agency": "USGS",
+   "agency_code": "12350250",
+   "nwrfc_id": "VICM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12351200",
+   "agency": "USGS",
+   "agency_code": "12351200",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12352500",
+   "agency": "USGS",
+   "agency_code": "12352500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12353000",
+   "agency": "USGS",
+   "agency_code": "12353000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12354000",
+   "agency": "USGS",
+   "agency_code": "12354000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12354500",
+   "agency": "USGS",
+   "agency_code": "12354500",
+   "nwrfc_id": "SRGM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12358500",
+   "agency": "USGS",
+   "agency_code": "12358500",
+   "nwrfc_id": "WGCM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12359800",
+   "agency": "USGS",
+   "agency_code": "12359800",
+   "nwrfc_id": "TNCM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12365000",
+   "agency": "USGS",
+   "agency_code": "12365000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12365700",
+   "agency": "USGS",
+   "agency_code": "12365700",
+   "nwrfc_id": "SRLM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12366000",
+   "agency": "USGS",
+   "agency_code": "12366000",
+   "nwrfc_id": "WHRM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12366080",
+   "agency": "USGS",
+   "agency_code": "12366080",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12370000",
+   "agency": "USGS",
+   "agency_code": "12370000",
+   "nwrfc_id": "SWRM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12374250",
+   "agency": "USGS",
+   "agency_code": "12374250",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12375900",
+   "agency": "USGS",
+   "agency_code": "12375900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12377150",
+   "agency": "USGS",
+   "agency_code": "12377150",
+   "nwrfc_id": "MSNM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12383500",
+   "agency": "USGS",
+   "agency_code": "12383500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12387450",
+   "agency": "USGS",
+   "agency_code": "12387450",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12388200",
+   "agency": "USGS",
+   "agency_code": "12388200",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12388400",
+   "agency": "USGS",
+   "agency_code": "12388400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12389500",
+   "agency": "USGS",
+   "agency_code": "12389500",
+   "nwrfc_id": "THRM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12390700",
+   "agency": "USGS",
+   "agency_code": "12390700",
+   "nwrfc_id": "PRCM8",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12391400",
+   "agency": "USGS",
+   "agency_code": "12391400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12392155",
+   "agency": "USGS",
+   "agency_code": "12392155",
+   "nwrfc_id": "LTCI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12392300",
+   "agency": "USGS",
+   "agency_code": "12392300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12396500",
+   "agency": "USGS",
+   "agency_code": "12396500",
+   "nwrfc_id": "BCAW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12396900",
+   "agency": "USGS",
+   "agency_code": "12396900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12398000",
+   "agency": "USGS",
+   "agency_code": "12398000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12400900",
+   "agency": "USGS",
+   "agency_code": "12400900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12409000",
+   "agency": "USGS",
+   "agency_code": "12409000",
+   "nwrfc_id": "KTFW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12411000",
+   "agency": "USGS",
+   "agency_code": "12411000",
+   "nwrfc_id": "PRCI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12411935",
+   "agency": "USGS",
+   "agency_code": "12411935",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413000",
+   "agency": "USGS",
+   "agency_code": "12413000",
+   "nwrfc_id": "ENVI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413125",
+   "agency": "USGS",
+   "agency_code": "12413125",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413130",
+   "agency": "USGS",
+   "agency_code": "12413130",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413210",
+   "agency": "USGS",
+   "agency_code": "12413210",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413360",
+   "agency": "USGS",
+   "agency_code": "12413360",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413370",
+   "agency": "USGS",
+   "agency_code": "12413370",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413445",
+   "agency": "USGS",
+   "agency_code": "12413445",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413470",
+   "agency": "USGS",
+   "agency_code": "12413470",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413500",
+   "agency": "USGS",
+   "agency_code": "12413500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413860",
+   "agency": "USGS",
+   "agency_code": "12413860",
+   "nwrfc_id": "HARI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12413875",
+   "agency": "USGS",
+   "agency_code": "12413875",
+   "nwrfc_id": "SJII1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12414500",
+   "agency": "USGS",
+   "agency_code": "12414500",
+   "nwrfc_id": "CLDI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12414900",
+   "agency": "USGS",
+   "agency_code": "12414900",
+   "nwrfc_id": "SATI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12415140",
+   "agency": "USGS",
+   "agency_code": "12415140",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12422000",
+   "agency": "USGS",
+   "agency_code": "12422000",
+   "nwrfc_id": "SGRW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12424000",
+   "agency": "USGS",
+   "agency_code": "12424000",
+   "nwrfc_id": "HAGW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12433200",
+   "agency": "USGS",
+   "agency_code": "12433200",
+   "nwrfc_id": "CHKW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12434590",
+   "agency": "USGS",
+   "agency_code": "12434590",
+   "nwrfc_id": "KLLW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12445900",
+   "agency": "USGS",
+   "agency_code": "12445900",
+   "nwrfc_id": "OKCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12447370",
+   "agency": "USGS",
+   "agency_code": "12447370",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12447382",
+   "agency": "USGS",
+   "agency_code": "12447382",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12447383",
+   "agency": "USGS",
+   "agency_code": "12447383",
+   "nwrfc_id": "MZMW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12447387",
+   "agency": "USGS",
+   "agency_code": "12447387",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12447390",
+   "agency": "USGS",
+   "agency_code": "12447390",
+   "nwrfc_id": "ACMW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12447600",
+   "agency": "USGS",
+   "agency_code": "12447600",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12448000",
+   "agency": "USGS",
+   "agency_code": "12448000",
+   "nwrfc_id": "WINW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12448500",
+   "agency": "USGS",
+   "agency_code": "12448500",
+   "nwrfc_id": "WTHW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12448990",
+   "agency": "USGS",
+   "agency_code": "12448990",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12448998",
+   "agency": "USGS",
+   "agency_code": "12448998",
+   "nwrfc_id": "TWIW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12449500",
+   "agency": "USGS",
+   "agency_code": "12449500",
+   "nwrfc_id": "MOTW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12449760",
+   "agency": "USGS",
+   "agency_code": "12449760",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12449950",
+   "agency": "USGS",
+   "agency_code": "12449950",
+   "nwrfc_id": "PATW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12451000",
+   "agency": "USGS",
+   "agency_code": "12451000",
+   "nwrfc_id": "STHW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12452500",
+   "agency": "USGS",
+   "agency_code": "12452500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12452800",
+   "agency": "USGS",
+   "agency_code": "12452800",
+   "nwrfc_id": "ARDW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12452890",
+   "agency": "USGS",
+   "agency_code": "12452890",
+   "nwrfc_id": "MRAW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12452990",
+   "agency": "USGS",
+   "agency_code": "12452990",
+   "nwrfc_id": "ENRW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12456500",
+   "agency": "USGS",
+   "agency_code": "12456500",
+   "nwrfc_id": "CHIW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12457000",
+   "agency": "USGS",
+   "agency_code": "12457000",
+   "nwrfc_id": "WPLW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12458000",
+   "agency": "USGS",
+   "agency_code": "12458000",
+   "nwrfc_id": "ICIW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12459000",
+   "agency": "USGS",
+   "agency_code": "12459000",
+   "nwrfc_id": "PESW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12462500",
+   "agency": "USGS",
+   "agency_code": "12462500",
+   "nwrfc_id": "MONW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12464800",
+   "agency": "USGS",
+   "agency_code": "12464800",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12465000",
+   "agency": "USGS",
+   "agency_code": "12465000",
+   "nwrfc_id": "CRBW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12465400",
+   "agency": "USGS",
+   "agency_code": "12465400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12467000",
+   "agency": "USGS",
+   "agency_code": "12467000",
+   "nwrfc_id": "MSLW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12488500",
+   "agency": "USGS",
+   "agency_code": "12488500",
+   "nwrfc_id": "AMRW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12502500",
+   "agency": "USGS",
+   "agency_code": "12502500",
+   "nwrfc_id": "AHUW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12506000",
+   "agency": "USGS",
+   "agency_code": "12506000",
+   "nwrfc_id": "TOPW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12508990",
+   "agency": "USGS",
+   "agency_code": "12508990",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_12513000",
+   "agency": "USGS",
+   "agency_code": "12513000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13010065",
+   "agency": "USGS",
+   "agency_code": "13010065",
+   "nwrfc_id": "FLGW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13011000",
+   "agency": "USGS",
+   "agency_code": "13011000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13011500",
+   "agency": "USGS",
+   "agency_code": "13011500",
+   "nwrfc_id": "PACW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13011900",
+   "agency": "USGS",
+   "agency_code": "13011900",
+   "nwrfc_id": "BFKW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13016305",
+   "agency": "USGS",
+   "agency_code": "13016305",
+   "nwrfc_id": "GCMW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13018300",
+   "agency": "USGS",
+   "agency_code": "13018300",
+   "nwrfc_id": "CCKW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13018750",
+   "agency": "USGS",
+   "agency_code": "13018750",
+   "nwrfc_id": "JKSW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13022500",
+   "agency": "USGS",
+   "agency_code": "13022500",
+   "nwrfc_id": "ALPW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13023000",
+   "agency": "USGS",
+   "agency_code": "13023000",
+   "nwrfc_id": "GREW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13025500",
+   "agency": "USGS",
+   "agency_code": "13025500",
+   "nwrfc_id": "CCFW4",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13046680",
+   "agency": "USGS",
+   "agency_code": "13046680",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13046995",
+   "agency": "USGS",
+   "agency_code": "13046995",
+   "nwrfc_id": "FAYI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13051500",
+   "agency": "USGS",
+   "agency_code": "13051500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13055340",
+   "agency": "USGS",
+   "agency_code": "13055340",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13135500",
+   "agency": "USGS",
+   "agency_code": "13135500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13137000",
+   "agency": "USGS",
+   "agency_code": "13137000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13137500",
+   "agency": "USGS",
+   "agency_code": "13137500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13153500",
+   "agency": "USGS",
+   "agency_code": "13153500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13162225",
+   "agency": "USGS",
+   "agency_code": "13162225",
+   "nwrfc_id": "JBGN2",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13169500",
+   "agency": "USGS",
+   "agency_code": "13169500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13171620",
+   "agency": "USGS",
+   "agency_code": "13171620",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13185000",
+   "agency": "USGS",
+   "agency_code": "13185000",
+   "nwrfc_id": "BTSI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13186000",
+   "agency": "USGS",
+   "agency_code": "13186000",
+   "nwrfc_id": "BRFI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13204640",
+   "agency": "USGS",
+   "agency_code": "13204640",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13210280",
+   "agency": "USGS",
+   "agency_code": "13210280",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13235000",
+   "agency": "USGS",
+   "agency_code": "13235000",
+   "nwrfc_id": "PRLI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13237920",
+   "agency": "USGS",
+   "agency_code": "13237920",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13288200",
+   "agency": "USGS",
+   "agency_code": "13288200",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13292000",
+   "agency": "USGS",
+   "agency_code": "13292000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13292280",
+   "agency": "USGS",
+   "agency_code": "13292280",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13292380",
+   "agency": "USGS",
+   "agency_code": "13292380",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13294600",
+   "agency": "USGS",
+   "agency_code": "13294600",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13295000",
+   "agency": "USGS",
+   "agency_code": "13295000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13296000",
+   "agency": "USGS",
+   "agency_code": "13296000",
+   "nwrfc_id": "YFSI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13296500",
+   "agency": "USGS",
+   "agency_code": "13296500",
+   "nwrfc_id": "SRYI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13297330",
+   "agency": "USGS",
+   "agency_code": "13297330",
+   "nwrfc_id": "TOMI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13297350",
+   "agency": "USGS",
+   "agency_code": "13297350",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13297355",
+   "agency": "USGS",
+   "agency_code": "13297355",
+   "nwrfc_id": "PNBI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13301620",
+   "agency": "USGS",
+   "agency_code": "13301620",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13302500",
+   "agency": "USGS",
+   "agency_code": "13302500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13303500",
+   "agency": "USGS",
+   "agency_code": "13303500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13306385",
+   "agency": "USGS",
+   "agency_code": "13306385",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13307000",
+   "agency": "USGS",
+   "agency_code": "13307000",
+   "nwrfc_id": "SALI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13309220",
+   "agency": "USGS",
+   "agency_code": "13309220",
+   "nwrfc_id": "MIDI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13310199",
+   "agency": "USGS",
+   "agency_code": "13310199",
+   "nwrfc_id": "MSSI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13310700",
+   "agency": "USGS",
+   "agency_code": "13310700",
+   "nwrfc_id": "KRSI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13311000",
+   "agency": "USGS",
+   "agency_code": "13311000",
+   "nwrfc_id": "SFSI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13314300",
+   "agency": "USGS",
+   "agency_code": "13314300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13317000",
+   "agency": "USGS",
+   "agency_code": "13317000",
+   "nwrfc_id": "WHBI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13324300",
+   "agency": "USGS",
+   "agency_code": "13324300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13330000",
+   "agency": "USGS",
+   "agency_code": "13330000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13330300",
+   "agency": "USGS",
+   "agency_code": "13330300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13330500",
+   "agency": "USGS",
+   "agency_code": "13330500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13330700",
+   "agency": "USGS",
+   "agency_code": "13330700",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13331500",
+   "agency": "USGS",
+   "agency_code": "13331500",
+   "nwrfc_id": "MNMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13333000",
+   "agency": "USGS",
+   "agency_code": "13333000",
+   "nwrfc_id": "TRYO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13334450",
+   "agency": "USGS",
+   "agency_code": "13334450",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13335050",
+   "agency": "USGS",
+   "agency_code": "13335050",
+   "nwrfc_id": "ACAW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13335690",
+   "agency": "USGS",
+   "agency_code": "13335690",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13335700",
+   "agency": "USGS",
+   "agency_code": "13335700",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13336500",
+   "agency": "USGS",
+   "agency_code": "13336500",
+   "nwrfc_id": "SELI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13337000",
+   "agency": "USGS",
+   "agency_code": "13337000",
+   "nwrfc_id": "LOCI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13337500",
+   "agency": "USGS",
+   "agency_code": "13337500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13338500",
+   "agency": "USGS",
+   "agency_code": "13338500",
+   "nwrfc_id": "STII1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13339500",
+   "agency": "USGS",
+   "agency_code": "13339500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13340000",
+   "agency": "USGS",
+   "agency_code": "13340000",
+   "nwrfc_id": "ORFI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13340600",
+   "agency": "USGS",
+   "agency_code": "13340600",
+   "nwrfc_id": "CRSI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13344500",
+   "agency": "USGS",
+   "agency_code": "13344500",
+   "nwrfc_id": "TUCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13345000",
+   "agency": "USGS",
+   "agency_code": "13345000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13346800",
+   "agency": "USGS",
+   "agency_code": "13346800",
+   "nwrfc_id": "PACI1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13348000",
+   "agency": "USGS",
+   "agency_code": "13348000",
+   "nwrfc_id": "PULW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_13351000",
+   "agency": "USGS",
+   "agency_code": "13351000",
+   "nwrfc_id": "HOPW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14013000",
+   "agency": "USGS",
+   "agency_code": "14013000",
+   "nwrfc_id": "MLKW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14013700",
+   "agency": "USGS",
+   "agency_code": "14013700",
+   "nwrfc_id": "FMBW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14018500",
+   "agency": "USGS",
+   "agency_code": "14018500",
+   "nwrfc_id": "TCHW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14020000",
+   "agency": "USGS",
+   "agency_code": "14020000",
+   "nwrfc_id": "GIBO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14020300",
+   "agency": "USGS",
+   "agency_code": "14020300",
+   "nwrfc_id": "MCGO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14020520",
+   "agency": "USGS",
+   "agency_code": "14020520",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14020740",
+   "agency": "USGS",
+   "agency_code": "14020740",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14020850",
+   "agency": "USGS",
+   "agency_code": "14020850",
+   "nwrfc_id": "PDUO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14021980",
+   "agency": "USGS",
+   "agency_code": "14021980",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14022200",
+   "agency": "USGS",
+   "agency_code": "14022200",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14034480",
+   "agency": "USGS",
+   "agency_code": "14034480",
+   "nwrfc_id": "BLMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14036860",
+   "agency": "USGS",
+   "agency_code": "14036860",
+   "nwrfc_id": "JBMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14038530",
+   "agency": "USGS",
+   "agency_code": "14038530",
+   "nwrfc_id": "JHNO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14044000",
+   "agency": "USGS",
+   "agency_code": "14044000",
+   "nwrfc_id": "RTRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14046000",
+   "agency": "USGS",
+   "agency_code": "14046000",
+   "nwrfc_id": "MONO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14046500",
+   "agency": "USGS",
+   "agency_code": "14046500",
+   "nwrfc_id": "SERO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14046778",
+   "agency": "USGS",
+   "agency_code": "14046778",
+   "nwrfc_id": "BDGO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14046890",
+   "agency": "USGS",
+   "agency_code": "14046890",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14048000",
+   "agency": "USGS",
+   "agency_code": "14048000",
+   "nwrfc_id": "JDMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14090350",
+   "agency": "USGS",
+   "agency_code": "14090350",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14090400",
+   "agency": "USGS",
+   "agency_code": "14090400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14091500",
+   "agency": "USGS",
+   "agency_code": "14091500",
+   "nwrfc_id": "METO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14092750",
+   "agency": "USGS",
+   "agency_code": "14092750",
+   "nwrfc_id": "SHIO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14093000",
+   "agency": "USGS",
+   "agency_code": "14093000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14095500",
+   "agency": "USGS",
+   "agency_code": "14095500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14096300",
+   "agency": "USGS",
+   "agency_code": "14096300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14096850",
+   "agency": "USGS",
+   "agency_code": "14096850",
+   "nwrfc_id": "BCQO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14097100",
+   "agency": "USGS",
+   "agency_code": "14097100",
+   "nwrfc_id": "KAHO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14107000",
+   "agency": "USGS",
+   "agency_code": "14107000",
+   "nwrfc_id": "KLCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14111400",
+   "agency": "USGS",
+   "agency_code": "14111400",
+   "nwrfc_id": "KCKW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14113000",
+   "agency": "USGS",
+   "agency_code": "14113000",
+   "nwrfc_id": "PITW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14113200",
+   "agency": "USGS",
+   "agency_code": "14113200",
+   "nwrfc_id": "MSRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14120000",
+   "agency": "USGS",
+   "agency_code": "14120000",
+   "nwrfc_id": "HODO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14136500",
+   "agency": "USGS",
+   "agency_code": "14136500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14137000",
+   "agency": "USGS",
+   "agency_code": "14137000",
+   "nwrfc_id": "SRMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14137002",
+   "agency": "USGS",
+   "agency_code": "14137002",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14138720",
+   "agency": "USGS",
+   "agency_code": "14138720",
+   "nwrfc_id": "BFLO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14138800",
+   "agency": "USGS",
+   "agency_code": "14138800",
+   "nwrfc_id": "BLZO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14138850",
+   "agency": "USGS",
+   "agency_code": "14138850",
+   "nwrfc_id": "BMFO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14138870",
+   "agency": "USGS",
+   "agency_code": "14138870",
+   "nwrfc_id": "FCBO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14138900",
+   "agency": "USGS",
+   "agency_code": "14138900",
+   "nwrfc_id": "NBRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14139700",
+   "agency": "USGS",
+   "agency_code": "14139700",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14139800",
+   "agency": "USGS",
+   "agency_code": "14139800",
+   "nwrfc_id": "SBRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14141500",
+   "agency": "USGS",
+   "agency_code": "14141500",
+   "nwrfc_id": "LSNO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14150800",
+   "agency": "USGS",
+   "agency_code": "14150800",
+   "nwrfc_id": "WCLO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14152500",
+   "agency": "USGS",
+   "agency_code": "14152500",
+   "nwrfc_id": "LONO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14154500",
+   "agency": "USGS",
+   "agency_code": "14154500",
+   "nwrfc_id": "DRRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14158500",
+   "agency": "USGS",
+   "agency_code": "14158500",
+   "nwrfc_id": "MOCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14158790",
+   "agency": "USGS",
+   "agency_code": "14158790",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14159200",
+   "agency": "USGS",
+   "agency_code": "14159200",
+   "nwrfc_id": "SFCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14161100",
+   "agency": "USGS",
+   "agency_code": "14161100",
+   "nwrfc_id": "BRTO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14161500",
+   "agency": "USGS",
+   "agency_code": "14161500",
+   "nwrfc_id": "LOCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14165000",
+   "agency": "USGS",
+   "agency_code": "14165000",
+   "nwrfc_id": "SPRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14166500",
+   "agency": "USGS",
+   "agency_code": "14166500",
+   "nwrfc_id": "NOTO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14171000",
+   "agency": "USGS",
+   "agency_code": "14171000",
+   "nwrfc_id": "PHIO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14178000",
+   "agency": "USGS",
+   "agency_code": "14178000",
+   "nwrfc_id": "BCKO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14179000",
+   "agency": "USGS",
+   "agency_code": "14179000",
+   "nwrfc_id": "BRBO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14179100",
+   "agency": "USGS",
+   "agency_code": "14179100",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14180300",
+   "agency": "USGS",
+   "agency_code": "14180300",
+   "nwrfc_id": "DEQO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14181750",
+   "agency": "USGS",
+   "agency_code": "14181750",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14182400",
+   "agency": "USGS",
+   "agency_code": "14182400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14182500",
+   "agency": "USGS",
+   "agency_code": "14182500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14185000",
+   "agency": "USGS",
+   "agency_code": "14185000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14185900",
+   "agency": "USGS",
+   "agency_code": "14185900",
+   "nwrfc_id": "QCCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14187000",
+   "agency": "USGS",
+   "agency_code": "14187000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14188610",
+   "agency": "USGS",
+   "agency_code": "14188610",
+   "nwrfc_id": "SLCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14188800",
+   "agency": "USGS",
+   "agency_code": "14188800",
+   "nwrfc_id": "TRSO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14190500",
+   "agency": "USGS",
+   "agency_code": "14190500",
+   "nwrfc_id": "SUVO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14194150",
+   "agency": "USGS",
+   "agency_code": "14194150",
+   "nwrfc_id": "MCMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14197900",
+   "agency": "USGS",
+   "agency_code": "14197900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14198400",
+   "agency": "USGS",
+   "agency_code": "14198400",
+   "nwrfc_id": "BLWO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14199704",
+   "agency": "USGS",
+   "agency_code": "14199704",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14200000",
+   "agency": "USGS",
+   "agency_code": "14200000",
+   "nwrfc_id": "CANO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14200300",
+   "agency": "USGS",
+   "agency_code": "14200300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14200400",
+   "agency": "USGS",
+   "agency_code": "14200400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14201300",
+   "agency": "USGS",
+   "agency_code": "14201300",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14201340",
+   "agency": "USGS",
+   "agency_code": "14201340",
+   "nwrfc_id": "PUWO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14201500",
+   "agency": "USGS",
+   "agency_code": "14201500",
+   "nwrfc_id": "BUMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14202000",
+   "agency": "USGS",
+   "agency_code": "14202000",
+   "nwrfc_id": "AURO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14205400",
+   "agency": "USGS",
+   "agency_code": "14205400",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14206900",
+   "agency": "USGS",
+   "agency_code": "14206900",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14206950",
+   "agency": "USGS",
+   "agency_code": "14206950",
+   "nwrfc_id": "DURO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14211010",
+   "agency": "USGS",
+   "agency_code": "14211010",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14211400",
+   "agency": "USGS",
+   "agency_code": "14211400",
+   "nwrfc_id": "GREO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14211499",
+   "agency": "USGS",
+   "agency_code": "14211499",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14211500",
+   "agency": "USGS",
+   "agency_code": "14211500",
+   "nwrfc_id": "SYCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14211550",
+   "agency": "USGS",
+   "agency_code": "14211550",
+   "nwrfc_id": "MIWO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14211902",
+   "agency": "USGS",
+   "agency_code": "14211902",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14216000",
+   "agency": "USGS",
+   "agency_code": "14216000",
+   "nwrfc_id": "LRCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14216500",
+   "agency": "USGS",
+   "agency_code": "14216500",
+   "nwrfc_id": "MUDW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14219000",
+   "agency": "USGS",
+   "agency_code": "14219000",
+   "nwrfc_id": "CCAW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14219800",
+   "agency": "USGS",
+   "agency_code": "14219800",
+   "nwrfc_id": "SYCW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14222500",
+   "agency": "USGS",
+   "agency_code": "14222500",
+   "nwrfc_id": "HSSW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14231000",
+   "agency": "USGS",
+   "agency_code": "14231000",
+   "nwrfc_id": "RAWW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14231900",
+   "agency": "USGS",
+   "agency_code": "14231900",
+   "nwrfc_id": "CIYW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14236200",
+   "agency": "USGS",
+   "agency_code": "14236200",
+   "nwrfc_id": "TILW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14241500",
+   "agency": "USGS",
+   "agency_code": "14241500",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14242580",
+   "agency": "USGS",
+   "agency_code": "14242580",
+   "nwrfc_id": "TOTW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14243000",
+   "agency": "USGS",
+   "agency_code": "14243000",
+   "nwrfc_id": "CASW1",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14299800",
+   "agency": "USGS",
+   "agency_code": "14299800",
+   "nwrfc_id": "VENO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14301000",
+   "agency": "USGS",
+   "agency_code": "14301000",
+   "nwrfc_id": "FSSO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14301500",
+   "agency": "USGS",
+   "agency_code": "14301500",
+   "nwrfc_id": "TLMO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14302480",
+   "agency": "USGS",
+   "agency_code": "14302480",
+   "nwrfc_id": "TRAO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14303200",
+   "agency": "USGS",
+   "agency_code": "14303200",
+   "nwrfc_id": "TUCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14303600",
+   "agency": "USGS",
+   "agency_code": "14303600",
+   "nwrfc_id": "BEAO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14305500",
+   "agency": "USGS",
+   "agency_code": "14305500",
+   "nwrfc_id": "SILO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14306340",
+   "agency": "USGS",
+   "agency_code": "14306340",
+   "nwrfc_id": "LOBO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14306500",
+   "agency": "USGS",
+   "agency_code": "14306500",
+   "nwrfc_id": "TIDO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14307620",
+   "agency": "USGS",
+   "agency_code": "14307620",
+   "nwrfc_id": "MPLO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14308000",
+   "agency": "USGS",
+   "agency_code": "14308000",
+   "nwrfc_id": "TILO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14308990",
+   "agency": "USGS",
+   "agency_code": "14308990",
+   "nwrfc_id": "COGO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14309500",
+   "agency": "USGS",
+   "agency_code": "14309500",
+   "nwrfc_id": "GLNO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14312000",
+   "agency": "USGS",
+   "agency_code": "14312000",
+   "nwrfc_id": "WSNO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14316495",
+   "agency": "USGS",
+   "agency_code": "14316495",
+   "nwrfc_id": "BODO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14316700",
+   "agency": "USGS",
+   "agency_code": "14316700",
+   "nwrfc_id": "SCRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14318000",
+   "agency": "USGS",
+   "agency_code": "14318000",
+   "nwrfc_id": "LRPO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14319500",
+   "agency": "USGS",
+   "agency_code": "14319500",
+   "nwrfc_id": "WNRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14320700",
+   "agency": "USGS",
+   "agency_code": "14320700",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14320934",
+   "agency": "USGS",
+   "agency_code": "14320934",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14321000",
+   "agency": "USGS",
+   "agency_code": "14321000",
+   "nwrfc_id": "EKTO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14324580",
+   "agency": "USGS",
+   "agency_code": "14324580",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14325000",
+   "agency": "USGS",
+   "agency_code": "14325000",
+   "nwrfc_id": "POWO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14328000",
+   "agency": "USGS",
+   "agency_code": "14328000",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14337830",
+   "agency": "USGS",
+   "agency_code": "14337830",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14338000",
+   "agency": "USGS",
+   "agency_code": "14338000",
+   "nwrfc_id": "ELKO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14353000",
+   "agency": "USGS",
+   "agency_code": "14353000",
+   "nwrfc_id": "ASCO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14353500",
+   "agency": "USGS",
+   "agency_code": "14353500",
+   "nwrfc_id": "EFAO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14362250",
+   "agency": "USGS",
+   "agency_code": "14362250",
+   "nwrfc_id": "SGRO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14375100",
+   "agency": "USGS",
+   "agency_code": "14375100",
+   "nwrfc_id": null,
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14377100",
+   "agency": "USGS",
+   "agency_code": "14377100",
+   "nwrfc_id": "KRBO3",
+   "is_gauged": true
+  },
+  {
+   "basin_key": "hysets_14400000",
+   "agency": "USGS",
+   "agency_code": "14400000",
+   "nwrfc_id": "CHTO3",
+   "is_gauged": true
+  }
+ ]
+}

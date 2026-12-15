@@ -1040,6 +1040,102 @@ def update_date_selection(prev_clicks, next_clicks, picker_value, range_data, fc
     return store_val, date_str
 
 
+def product_a_badge(fig):
+    """Build the Product A freshness badge for a water-year figure.
+
+    Mirrors the source-label pattern of ``update_source_label`` above
+    ("Forecast: NWRFC — issued …") rather than inventing a second one.
+
+    Reads ``fig.layout.meta['product_a']``, which ``_add_ensemble_overlay``
+    writes when it draws the fan — **not** a fresh adapter call. The fast path
+    serves figures straight out of ``plot_cache_manager``, so a separately
+    fetched freshness block could be newer than the traces actually on screen.
+    That is ARCHITECTURE.md §6.6 one layer down: a forecast presented as more
+    current than it is. Deriving the badge from the figure makes the two
+    incapable of disagreeing.
+
+    Staleness is the service's determination (``stale``, against its own
+    ``stale_threshold_days``), never recomputed here from ``age_days``.
+
+    A figure with no ``product_a`` key at all was rendered before this layer
+    existed; it has no fan on it, so it reads as "no forecast". That understates
+    rather than overstating, and the cache rebuilds within a day.
+    """
+    meta = fig.layout.meta if isinstance(fig.layout.meta, dict) else {}
+    state = meta.get("product_a") or {}
+    issue_date = state.get("issue_date")
+
+    if not state.get("available") or not issue_date:
+        # Explicit, not silent. An unexplained absence of a forecast line is
+        # what let a 2026-09-11 forecast look current for three months.
+        return html.Div(
+            "No Product A forecast available for this basin",
+            className="text-muted",
+            style={'fontSize': '0.9em', 'fontWeight': 'normal'},
+        )
+
+    stale = bool(state.get("stale"))
+    age_days = state.get("age_days")
+    label = f"Product A — issued {issue_date}"
+    if stale and isinstance(age_days, int):
+        label += f" · {age_days} day{'s' if age_days != 1 else ''} old"
+
+    detail = []
+    if stale:
+        reason = state.get("stale_reason")
+        if reason:
+            detail.append(str(reason))
+        missing = state.get("missing_issue_dates") or []
+        if missing:
+            detail.append(f"{len(missing)} missing issue dates")
+
+    # The service's own wording for what the five quantiles are, surfaced
+    # rather than paraphrased.
+    basis = state.get("quantile_basis")
+    members = state.get("n_members_means")
+    tooltip = " · ".join(str(t) for t in (basis, members) if t)
+
+    children = [
+        dbc.Badge(
+            label,
+            color="warning" if stale else "success",
+            className="me-2",
+            title=tooltip,
+            style={'fontSize': '0.8em'},
+        )
+    ]
+    if detail:
+        children.append(html.Span(
+            " — ".join(detail),
+            className="text-muted",
+            style={'fontSize': '0.85em'},
+        ))
+    if tooltip:
+        children.append(html.Small(
+            tooltip,
+            className="text-muted d-block",
+            style={'fontSize': '0.75em'},
+        ))
+    return html.Div(children, style={'fontWeight': 'normal'})
+
+
+def apply_product_a_filter(gauges, product_a_site_ids):
+    """Narrow the gauge table to the stations Product A currently forecasts.
+
+    An empty id set narrows to **nothing**, never to everything: an outage or a
+    zero-coverage day must not silently present all 10,000+ gauges as having an
+    ensemble forecast. Same shape as the three filters above it.
+
+    This replaces the EA-LSTM filter, which read
+    config/resid_cast_stations.json. In production that file has zero
+    ``ealstm_available: true`` entries, so the toggle it backed empties the map
+    — the layer being superseded here is already inert.
+    """
+    if product_a_site_ids:
+        return gauges[gauges['site_id'].isin(product_a_site_ids)]
+    return pd.DataFrame(columns=gauges.columns)
+
+
 @app.callback(
     [Output('gauge-map', 'figure'),
      Output('gauge-count-badge', 'children'),
@@ -1057,7 +1153,7 @@ def update_date_selection(prev_clicks, next_clicks, picker_value, range_data, fc
      Input('station-status-filter', 'value'),
      Input('forecast-filter', 'value'),
      Input('resid-cast-filter', 'value'),
-     Input('ealstm-filter', 'value'),
+     Input('product-a-filter', 'value'),
      Input('percentile-bands-store', 'data'),
      Input('dark-mode-store', 'data')],
     [State('selected-gauge-store', 'data'),
@@ -1065,7 +1161,7 @@ def update_date_selection(prev_clicks, next_clicks, picker_value, range_data, fc
 )
 def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin_boundaries, search_text, states,
                                      drainage_range, basins, hucs, show_realtime_only, station_status, show_forecast_only,
-                                     show_resid_cast_only, show_ealstm_only, percentile_bands, dark_mode, selected_gauge, pathname=None):
+                                     show_resid_cast_only, show_product_a_only, percentile_bands, dark_mode, selected_gauge, pathname=None):
     """Update the gauge map based on simplified filters."""
     if is_station_page(pathname):
         # Station page hides the map; skip the rebuild. (The URL is known by the time gauges load.)
@@ -1176,16 +1272,16 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
         except Exception as e:
             logger.warning(f"Error filtering by ResidCast stations: {e}")
 
-    # EA-LSTM precip-runoff forecast filter — 37 CAMELS-overlap basins
-    if show_ealstm_only:
+    # Product A ensemble forecast filter — 512 basins, replacing the EA-LSTM
+    # layer this supersedes. The available set comes from the API's bulk
+    # /latest/?summary=true (one request), not from config/resid_cast_stations.json.
+    if show_product_a_only:
         try:
-            ealstm_ids = data_manager.get_ealstm_station_ids()
-            if ealstm_ids:
-                filtered_gauges = filtered_gauges[filtered_gauges['site_id'].isin(ealstm_ids)]
-            else:
-                filtered_gauges = pd.DataFrame()
+            filtered_gauges = apply_product_a_filter(
+                filtered_gauges, data_manager.get_product_a_station_ids()
+            )
         except Exception as e:
-            logger.warning(f"Error filtering by EA-LSTM stations: {e}")
+            logger.warning(f"Error filtering by Product A stations: {e}")
 
     # Create map figure
     if len(filtered_gauges) > 0:
@@ -1626,6 +1722,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
     precip_runoff_data = data_manager.convert_forecast_runs(
         _precip_adapter.get_forecasts(selected_gauge, num_runs=5), flow_unit)
     blended_data = data_manager.get_blended_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
+    ensemble_data = data_manager.get_ensemble_forecasts(selected_gauge, display_unit=flow_unit)
 
     # ── Water year plot: fast vs full-history paths ───────────────────────
     fast_fig_dict = None
@@ -1646,11 +1743,17 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
             resid_cast_data=resid_cast_data,
             precip_runoff_data=precip_runoff_data,
             blended_data=blended_data,
+            ensemble_data=ensemble_data,
             history_mode=history_mode,
             unit=flow_unit,
         )
     else:
-        # Fast path: serve from plot cache when available, else compute and cache
+        # Fast path: serve the historical hydrograph from the plot cache when
+        # available, else compute and cache it. Either way the forecast overlays
+        # are drawn fresh below, never served from the cache: an entry is valid
+        # until Oct 1, so a cached fan would keep plotting the issue date it was
+        # built with (ARCHITECTURE.md §6.6 one layer up). See
+        # viz_manager.add_forecast_layers.
         use_plot_cache = (flow_unit == 'cfs')  # cached figures are always cfs
         if use_plot_cache and not force_live and plot_cache_manager.exists(selected_gauge):
             fig_dict, generated_at = plot_cache_manager.get(selected_gauge)
@@ -1662,7 +1765,18 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     'generated_at': generated_at.isoformat(),
                     'age_seconds': age,
                 }
-                fast_fig_dict = fig_dict
+                # The badge beside this figure reads the figure, so the fan has
+                # to be on it before the card is built.
+                wy_fig = viz_manager.add_forecast_layers(
+                    wy_fig,
+                    forecast_data=forecast_data,
+                    resid_cast_data=resid_cast_data,
+                    precip_runoff_data=precip_runoff_data,
+                    blended_data=blended_data,
+                    ensemble_data=ensemble_data,
+                    unit=flow_unit,
+                )
+                fast_fig_dict = wy_fig.to_dict()
             else:
                 force_live = True  # cache read failed, fall through to live
 
@@ -1685,6 +1799,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     resid_cast_data=resid_cast_data,
                     precip_runoff_data=precip_runoff_data,
                     blended_data=blended_data,
+                    ensemble_data=ensemble_data,
                     history_mode='all',
                     unit=flow_unit,
                 )
@@ -1692,19 +1807,27 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                 cache_meta = {'cached': False, 'generated_at': now_iso, 'age_seconds': 0}
                 fast_fig_dict = wy_fig.to_dict()
             else:
-                wy_fig = viz_manager.create_fast_water_year_plot(
+                # Build and cache the historical half, then overlay the
+                # forecasts. Saving before the overlays is what keeps a stale
+                # fan out of the cache in the first place.
+                wy_fig = viz_manager.create_water_year_base(
                     site_id=selected_gauge,
                     current_year_data=current_year_data,
                     statistics=statistics,
-                    forecast_data=forecast_data,
-                    resid_cast_data=resid_cast_data,
-                    precip_runoff_data=precip_runoff_data,
-                    blended_data=blended_data,
                     data_manager=data_manager,
                     unit=flow_unit,
                 )
                 if use_plot_cache:
                     plot_cache_manager.save(selected_gauge, wy_fig)
+                wy_fig = viz_manager.add_forecast_layers(
+                    wy_fig,
+                    forecast_data=forecast_data,
+                    resid_cast_data=resid_cast_data,
+                    precip_runoff_data=precip_runoff_data,
+                    blended_data=blended_data,
+                    ensemble_data=ensemble_data,
+                    unit=flow_unit,
+                )
                 now_iso = datetime.now().isoformat()
                 cache_meta = {'cached': False, 'generated_at': now_iso, 'age_seconds': 0}
                 fast_fig_dict = wy_fig.to_dict()
@@ -1738,6 +1861,11 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                          style={'fontWeight': 'bold'}),
                 html.Div(f"Data Source: {data_source_text}",
                          style={'fontSize': '0.9em', 'fontWeight': 'normal', 'color': '#6c757d'}),
+                # Age of the Product A forecast drawn on *this* figure, or an
+                # explicit "no forecast" note. Read off the figure so a plot
+                # served from plot_cache_manager can never be badged fresher
+                # than the traces it actually carries.
+                product_a_badge(fig),
             ]),
             dbc.CardBody([dcc.Graph(**graph_kwargs)])
         ], className="mb-3")

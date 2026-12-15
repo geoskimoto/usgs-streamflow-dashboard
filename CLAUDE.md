@@ -180,6 +180,7 @@ pytest -v -s tests/test_data_manager.py   # Specific file
 - **Single source of truth:** if a utility exists in `utils/`, use it — do not reimplement in `app.py` or a component.
 - **Fallback plots:** `viz_manager` tries `streamflow_analyzer` first, then falls back to `water_year_datetime`. Do not remove the fallback.
 - **Stats cache:** `data/stats_cache/<site_id>_WY<year>.parquet` holds per-day-of-WY percentile bands + mean/median. Valid for the entire current water year; auto-rebuilds at Oct 1. Use `manage_cache.py rebuild_stats` to pre-warm. Never commit or rsync this directory — let it build on each environment independently.
+- **Plot cache holds the hydrograph only — never a forecast.** `data/plot_cache/` entries are valid until Oct 1, so anything baked into one keeps being served for months. `viz_manager.create_water_year_base()` builds what is cached (percentile bands, long-term mean/median, current-WY trace, real-time trace, month-day axis); `viz_manager.add_forecast_layers()` draws every forecast overlay — Product A, NWRFC, ResidCast, EA-LSTM, blended — plus the "Today" rule and the range buttons on **every** render, including on a cache hit. The range buttons belong there because `_add_range_controls` derives the Forecast window's y-range from the forecast traces. `plot_cache_manager` stamps `figure_content="historical_only"`; an entry without it was written before this split and is treated as a miss. A cached forecast is ARCHITECTURE.md §6.6 one layer up, and the NWRFC/ResidCast traces carry no issue date at all, so a stale one cannot even be recognised.
 
 ---
 
@@ -255,6 +256,57 @@ model-blender is a separate internal service that picks, per lead day, which ups
 3. Calls `GET {BLENDED_FORECAST_API_URL}/api/v1/blended-forecasts/{nwrfc_id}/` with Bearer token — no `limit`/pagination param; the endpoint always returns the single current blend, not historical runs
 4. Reshapes the flat per-lead-day response (`{valid_date, lead_day, value_cfs, source, model_artifact}` rows) into the same `{run_date, model_label, model_key, source, data}` shape the other two adapters use, so `viz_manager` needs no special-casing. `run_date` is back-computed from the lowest-lead_day row (`valid_date - lead_day` days), since model-blender's response has no top-level as-of field. Always 0 or 1 entries.
 5. Results passed to `viz_manager._add_blended_overlay()` — dash-dot purple/magenta traces (`["#8E44AD","#A569BD",...]`), distinct from ResidCast's dashed teal/green/blue and precip-runoff's dotted amber/orange
+
+### Data flow on gauge selection — Product A ensemble (precip-runoff-cast read API)
+
+Product A is precip-runoff-cast's ensemble store: a 14-day, 512-basin quantile
+forecast served from `/api/v1/ensemble-forecasts/` on port 8002. It **replaced**
+the EA-LSTM map layer (512 basins vs 37, and production had zero
+`ealstm_available: true`, so that toggle emptied the map). The EA-LSTM *plot*
+overlay is unaffected.
+
+1. `app.py` callback → `data_manager.get_ensemble_forecasts(site_id, display_unit)`
+2. `EnsembleForecastAdapter` (`resid_cast/ensemble_forecast_adapter.py`) resolves
+   the gauge to a `basin_key` through the API's basin registry — `basin_key` is
+   `{dataset}_{agency_code}` and 5 of 512 are `camels_`, so it is **never** built
+   by string concatenation. `GET /basins/` is paginated (count 512, limit 500);
+   the adapter pages on `count`.
+3. Calls `GET /basins/{basin_key}/latest/?units=cfs`. **Always `?units=cfs`** —
+   the server converts with that run's own `area_km2_used`, which is a per-run
+   snapshot. Converting client-side against the current registry area would
+   silently rewrite historical runs. No arithmetic on flow values here, ever.
+4. Returns `{run_date, model_label="Product A Ensemble", model_key, source, data}`
+   with `q05 q25 q50 q75 q95` alongside `discharge_cfs` (which is `mean_cfs`,
+   **not** `q50` — they are different series), plus the `run`, `freshness`,
+   `quantile_basis` and `n_members_means` blocks verbatim.
+5. `viz_manager._add_ensemble_overlay()` draws a **quantile fan**: two nested
+   `fill="tonexty"` bands (q05–q95, q25–q75) in wine/rose, plus q50 and mean
+   lines. The five quantiles are a Vincent average over 8 model checkpoints,
+   **not an ensemble** — never draw them as individual traces and never derive a
+   spread, standard deviation or member count from them. `valid_date` is a local
+   calendar day (Pacific 07Z–07Z, Mountain 06Z–06Z); plot it as that day, do not
+   re-localise it.
+6. The overlay is called **unconditionally**, including with `[]`, and records its
+   state on `fig.layout.meta['product_a']`. `app.product_a_badge()` reads that, so
+   a figure served from `plot_cache_manager` cannot be badged fresher than the
+   traces it carries. No run → "No Product A forecast available for this basin",
+   stated rather than left blank. Since B7 the fan is redrawn on every render
+   (`add_forecast_layers`), so the traces are today's and the badge follows them.
+
+Map layer: `data_manager.get_product_a_station_ids()` →
+`EnsembleForecastAdapter.forecast_site_ids()` → the bulk
+`GET /latest/?units=cfs&summary=true` (all 512 basins, 97 KB, **one** request,
+cached 15 min). Backs the `product-a-filter` toggle. An empty id set narrows the
+map to nothing, never to everything.
+
+Unit conversion for this path goes through `data_manager.convert_ensemble_runs()`,
+not `convert_forecast_runs()` — the latter selects columns by name
+(`discharge`/`flow`/`cfs`) and would leave `q05..q95` in cfs on an m³/s axis.
+
+| Variable | Purpose |
+|---|---|
+| `ENSEMBLE_CAST_API_URL` | Base URL of the Product A read API. Falls back to `PRECIP_CAST_API_URL`, then `RESID_CAST_API_URL`. **Set one of the first two explicitly** — the last fallback points at a different service. |
+| `ENSEMBLE_CAST_API_TOKEN` | Bearer token; falls back to `RESID_CAST_API_TOKEN`. |
 
 ### Updating after a resid-cast station expansion
 

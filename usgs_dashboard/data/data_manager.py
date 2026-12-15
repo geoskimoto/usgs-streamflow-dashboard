@@ -32,6 +32,10 @@ _USE_BLENDED_FORECAST = _os.environ.get("USE_BLENDED_FORECAST", "false").lower()
 if _USE_BLENDED_FORECAST:
     from resid_cast import BlendedForecastAdapter
 
+# Product A ensemble adapter — imported unconditionally; it disables itself when
+# no API URL is configured.
+from resid_cast.ensemble_forecast_adapter import EnsembleForecastAdapter
+
 logger = logging.getLogger(__name__)
 
 
@@ -113,6 +117,20 @@ class USGSDataManager:
                 logger.info("BlendedForecast adapter initialised")
             except Exception as e:
                 logger.warning(f"BlendedForecast adapter failed to initialise: {e}")
+
+        # Product A ensemble adapter. No env flag: the adapter disables itself
+        # when no API URL is configured (available() is False), matching the
+        # unconditional PrecipRunoffAdapter in app.py. One instance so the basin
+        # registry and bulk summary caches are shared by the map and the plots.
+        self._ensemble_forecast: Optional[Any] = None
+        try:
+            self._ensemble_forecast = EnsembleForecastAdapter()
+            logger.info(
+                "Product A ensemble adapter initialised (available=%s)",
+                self._ensemble_forecast.available(),
+            )
+        except Exception as e:
+            logger.warning(f"Product A ensemble adapter failed to initialise: {e}")
 
         logger.info(f"✅ USGSDataManager initialized with DataOps adapter")
         logger.info(f"   Mode: {self.adapter.mode}")
@@ -747,6 +765,30 @@ class USGSDataManager:
             out.append(converted)
         return out
 
+    @staticmethod
+    def convert_ensemble_runs(runs, display_unit: str):
+        """Convert Product A runs for display, quantile columns included.
+
+        convert_forecast_runs() picks columns by name ('discharge'/'flow'/'cfs'),
+        which matches none of q05..q95. Using it here would convert
+        discharge_cfs and leave the whole quantile fan in cfs on an m3/s axis --
+        a 35x error drawn as a perfectly plausible band. units.py's
+        _is_flow_column already matches ^q\\d+$, so convert_frame is left to
+        choose the columns (cols=None) rather than keeping a second list here.
+        """
+        if not runs or normalize_unit(display_unit) == 'cfs':
+            return runs
+        out = []
+        for run in runs:
+            df = run.get('data')
+            if not isinstance(df, pd.DataFrame) or df.empty:
+                out.append(run)
+                continue
+            converted = dict(run)
+            converted['data'] = convert_frame(df.assign(unit='cfs'), display_unit)
+            out.append(converted)
+        return out
+
     def _format_streamflow_data(self, df: pd.DataFrame, site_id: str) -> pd.DataFrame:
         """
         Format discharge data for dashboard compatibility.
@@ -1009,6 +1051,43 @@ class USGSDataManager:
         except Exception as e:
             logger.warning(f"Error getting EA-LSTM station IDs: {e}")
             return set()
+
+    def get_product_a_station_ids(self) -> set:
+        """Gauge codes with a current Product A ensemble forecast.
+
+        Sourced from the API's bulk ``/latest/?summary=true`` endpoint (one
+        request for all 512 basins), never from config/resid_cast_stations.json
+        — that file is excluded from deploy.sh, has drifted between trees, holds
+        263 stations, and is keyed by USGS id so it cannot represent the 69 BC
+        basins at all.
+        """
+        if self._ensemble_forecast is None:
+            return set()
+        try:
+            return self._ensemble_forecast.forecast_site_ids()
+        except Exception as e:
+            logger.warning(f"Error getting Product A station IDs: {e}")
+            return set()
+
+    def get_ensemble_forecasts(
+        self, site_id: str, display_unit: str = 'cfs', agency: str = 'USGS'
+    ) -> List[Dict]:
+        """Get the current Product A ensemble run for a gauge.
+
+        Returns 0 or 1 entries (``latest/`` serves one current run per basin),
+        each carrying the quantile columns plus the ``run`` and ``freshness``
+        blocks the UI needs to show the forecast's age.
+        """
+        if self._ensemble_forecast is None:
+            return []
+        try:
+            runs = self._ensemble_forecast.get_forecasts(site_id, agency=agency)
+            if runs:
+                logger.info(f"Got Product A ensemble forecast for {site_id}")
+            return self.convert_ensemble_runs(runs, display_unit)
+        except Exception as e:
+            logger.warning(f"Error getting Product A forecast for {site_id}: {e}")
+            return []
 
     def get_resid_cast_forecasts(
         self, site_id: str, num_runs: int = 5, display_unit: str = 'cfs'

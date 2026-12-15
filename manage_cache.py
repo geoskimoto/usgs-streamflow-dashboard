@@ -262,7 +262,12 @@ def cmd_rebuild_stats(args):
 
 def _rebuild_plot_one(site_id: str, dm, vm, force: bool) -> tuple[str, str, float]:
     """
-    Pre-render and cache the fast water-year plot for a single site.
+    Pre-render and cache the historical half of the water-year plot.
+
+    Forecasts are deliberately NOT fetched or drawn here. A cache entry is valid
+    until Oct 1, so a baked-in forecast keeps plotting the issue date it was
+    built with; viz_manager.add_forecast_layers draws them on every render
+    instead. See plot_cache_manager._CACHE_CONTENT.
 
     Returns (site_id, status, elapsed_seconds).
     Status is one of: 'rebuilt', 'skipped', 'error'.
@@ -281,20 +286,10 @@ def _rebuild_plot_one(site_id: str, dm, vm, force: bool) -> tuple[str, str, floa
 
         statistics = dm.get_flow_statistics(site_id)
 
-        forecast_data = None
-        try:
-            forecast_data = dm.get_forecast_data(site_id, num_days=5)
-        except Exception as exc:
-            logger.debug(f"  [{site_id}] Forecast fetch skipped: {exc}")
-
-        resid_cast_data = dm.get_resid_cast_forecasts(site_id, num_runs=5)
-
-        fig = vm.create_fast_water_year_plot(
+        fig = vm.create_water_year_base(
             site_id=site_id,
             current_year_data=current_year_data,
             statistics=statistics,
-            forecast_data=forecast_data,
-            resid_cast_data=resid_cast_data,
             data_manager=dm,
         )
         plot_cache_manager.save(site_id, fig)

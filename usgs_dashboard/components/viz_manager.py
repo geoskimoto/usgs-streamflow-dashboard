@@ -114,6 +114,7 @@ class VisualizationManager:
                              resid_cast_data: list = None,
                              precip_runoff_data: list = None,
                              blended_data: list = None,
+                             ensemble_data: list = None,
                              history_mode: str = "all", unit: str = 'cfs') -> go.Figure:
         """
         Create streamflow visualization plot.
@@ -190,6 +191,12 @@ class VisualizationManager:
         # Add model-blender blended forecast overlay
         if plot_type == 'water_year' and blended_data:
             fig = self._add_blended_overlay(fig, blended_data)
+
+        # Add the Product A quantile fan. Called unconditionally (unlike the
+        # overlays above) so the figure records "no Product A forecast" as a
+        # fact rather than as silence -- see _add_ensemble_overlay.
+        if plot_type == 'water_year':
+            fig = self._add_ensemble_overlay(fig, ensemble_data)
 
         # Add range slider and window buttons to water year plots
         if plot_type == 'water_year':
@@ -443,16 +450,17 @@ class VisualizationManager:
         resid_cast_data: list = None,
         precip_runoff_data: list = None,
         blended_data: list = None,
+        ensemble_data: list = None,
         data_manager=None,
         unit: str = 'cfs',
     ) -> go.Figure:
         """
-        Render the water year plot without loading historical year traces.
+        Render the complete fast water year plot: historical base + forecasts.
 
-        Uses pre-computed per-day-of-WY statistics (percentile bands, mean,
-        median) instead of recalculating from the full record.  Only the
-        current water year discharge trace is plotted, making this path
-        roughly 50–100× faster than the full history render.
+        Composed of the two halves the plot cache splits on
+        (:meth:`create_water_year_base` and :meth:`add_forecast_layers`), so the
+        uncached path draws exactly what it always did while the cache can hold
+        the first half alone. See :meth:`add_forecast_layers` for why.
 
         Parameters
         ----------
@@ -465,6 +473,60 @@ class VisualizationManager:
         forecast_data : list, optional
         resid_cast_data : list, optional
         blended_data : list, optional
+        data_manager : optional
+            If provided, real-time 15-min data will be fetched.
+        """
+        fig = self.create_water_year_base(
+            site_id=site_id,
+            current_year_data=current_year_data,
+            statistics=statistics,
+            data_manager=data_manager,
+            unit=unit,
+        )
+        return self.add_forecast_layers(
+            fig,
+            forecast_data=forecast_data,
+            resid_cast_data=resid_cast_data,
+            precip_runoff_data=precip_runoff_data,
+            blended_data=blended_data,
+            ensemble_data=ensemble_data,
+            unit=unit,
+        )
+
+    @unit_labelled(True)
+    def create_water_year_base(
+        self,
+        site_id: str,
+        current_year_data: pd.DataFrame,
+        statistics: pd.DataFrame,
+        data_manager=None,
+        unit: str = 'cfs',
+    ) -> go.Figure:
+        """
+        Render the **cacheable** half of the fast water year plot.
+
+        Uses pre-computed per-day-of-WY statistics (percentile bands, mean,
+        median) instead of recalculating from the full record.  Only the
+        current water year discharge trace is plotted, making this path
+        roughly 50–100× faster than the full history render.
+
+        This is everything that is stable for the life of a cache entry: the
+        percentile bands, the long-term mean and median, the current water year
+        trace, the real-time trace and the month-day axis. **No forecast
+        overlay, no "Today" rule and no range buttons** — those are drawn by
+        :meth:`add_forecast_layers` on every render, because the forecast they
+        describe changes daily while the cache entry is valid until Oct 1.
+
+        ``plot_cache_manager`` stores the output of *this* method.
+
+        Parameters
+        ----------
+        site_id : str
+        current_year_data : pd.DataFrame
+            Discharge for the current water year only.
+        statistics : pd.DataFrame
+            Per-day-of-WY stats with columns:
+            day_of_wy, q10, q25, q50, q75, q90, mean, median.
         data_manager : optional
             If provided, real-time 15-min data will be fetched.
         """
@@ -616,8 +678,62 @@ class VisualizationManager:
             except Exception as exc:
                 logger.warning(f"Real-time overlay failed in fast plot: {exc}")
 
-        # ── Current day vertical line ──────────────────────────────────────
+        # ── X-axis labels ──────────────────────────────────────────────────
+        tickvals = list(range(1, 367, 30))
+        ticktext = [self._day_of_wy_to_monthday(d) for d in tickvals]
+        fig.update_xaxes(tickvals=tickvals, ticktext=ticktext, title="Month-Day", type="linear")
+
+        return fig
+
+    @unit_labelled(True)
+    def add_forecast_layers(
+        self,
+        fig: go.Figure,
+        forecast_data=None,
+        resid_cast_data: list = None,
+        precip_runoff_data: list = None,
+        blended_data: list = None,
+        ensemble_data: list = None,
+        unit: str = 'cfs',
+    ) -> go.Figure:
+        """
+        Draw every forecast overlay onto an existing water year figure.
+
+        **Called on every render, including on a plot-cache hit.** Mutates and
+        returns ``fig``.
+
+        Why this is a separate step from :meth:`create_water_year_base`:
+        ``plot_cache_manager`` entries are valid until Oct 1, so a figure with
+        the overlays baked in kept drawing the issue date it was built with --
+        a plot cached on 2026-12-15 still plotted that run on 2026-12-20. The
+        issue date and the "Cached Nd ago" badge were both on screen, so nothing
+        *claimed* false currency, but the forecast was stale and the honesty
+        depended on a user reading two badges and doing the arithmetic.
+        ARCHITECTURE.md 6.6 is the same failure a layer down: a three-month-old
+        forecast served as current.
+
+        Scope is **all** the forecast sources, not just Product A. The NWRFC and
+        ResidCast traces carry no issue date at all, so a cached one cannot even
+        be recognised as old; Product A only made the problem visible by being
+        the first overlay with a ``freshness`` block. Redrawing one and not the
+        others would leave a single figure self-inconsistent.
+
+        The "Today" rule and the range buttons belong here for the same reason,
+        not as a convenience: they are the reference frame the fan is read
+        against. A cached "Today" five days behind would put a freshly drawn
+        forecast to the right of it, and ``_add_range_controls`` derives the
+        Forecast button's y-window from the forecast traces themselves, so it
+        has to run after they are on the figure.
+
+        Historical content is **not** touched -- it stays in the cache, where it
+        is both stable and the expensive part to rebuild.
+        """
+        from ..utils.config import WATER_YEAR_START
+        from ..utils.water_year_calculator import get_day_of_water_year
+
         current_day_of_wy = get_day_of_water_year(pd.Timestamp.now(), WATER_YEAR_START)
+
+        # ── Current day vertical line ──────────────────────────────────────
         fig.add_vline(
             x=current_day_of_wy,
             line_dash="dash", line_color="red", line_width=2,
@@ -626,20 +742,18 @@ class VisualizationManager:
             annotation=dict(font_size=10, font_color="red"),
         )
 
-        # ── X-axis labels ──────────────────────────────────────────────────
-        tickvals = list(range(1, 367, 30))
-        ticktext = [self._day_of_wy_to_monthday(d) for d in tickvals]
-        fig.update_xaxes(tickvals=tickvals, ticktext=ticktext, title="Month-Day", type="linear")
-
         # ── Forecast overlays ──────────────────────────────────────────────
         if forecast_data:
-            fig = self._add_forecast_overlay(fig, forecast_data)
+            fig = self._add_forecast_overlay(fig, forecast_data, unit=unit)
         if resid_cast_data:
-            fig = self._add_resid_cast_overlay(fig, resid_cast_data)
+            fig = self._add_resid_cast_overlay(fig, resid_cast_data, unit=unit)
         if precip_runoff_data:
-            fig = self._add_precip_overlay(fig, precip_runoff_data)
+            fig = self._add_precip_overlay(fig, precip_runoff_data, unit=unit)
         if blended_data:
-            fig = self._add_blended_overlay(fig, blended_data)
+            fig = self._add_blended_overlay(fig, blended_data, unit=unit)
+        # Unconditional -- the absent state is load-bearing. See
+        # _add_ensemble_overlay.
+        fig = self._add_ensemble_overlay(fig, ensemble_data, unit=unit)
 
         # ── Range controls ─────────────────────────────────────────────────
         fig = self._add_range_controls(fig, current_day_of_wy)
@@ -1421,6 +1535,245 @@ class VisualizationManager:
 
         except Exception as exc:
             logger.warning("Error adding blended forecast overlay: %s", exc)
+
+        return fig
+
+    @unit_labelled(False)
+    def _add_ensemble_overlay(self, fig: go.Figure, ensemble_data: list, unit: str = 'cfs') -> go.Figure:
+        """Add the Product A quantile fan to a water year plot.
+
+        Draws a **band**, not members. The five quantiles Product A publishes
+        (q05, q25, q50, q75, q95) are a Vincent average over 8 model
+        checkpoints -- they are not an ensemble, so they are never drawn as
+        individual traces and no spread, standard deviation or member count is
+        ever derived from them. ``quantile_basis`` and ``n_members_means`` come
+        back from the API precisely so the UI surfaces the service's own wording
+        instead of inventing its own; both are recorded verbatim on
+        ``fig.layout.meta['product_a']``.
+
+        Follows the nested-band idiom already used for the observed percentile
+        bands (``viz_manager.py:484-520``): the upper edge is added first with an
+        invisible line, the lower edge second with ``fill="tonexty"``, so the
+        fill runs upward from the lower bound. Two bands at decreasing opacity
+        outward (q05-q95 light, q25-q75 darker), then q50 and the mean as lines.
+
+        Unlike the other three overlays this is called **unconditionally** by
+        both plot builders, including with ``None``/``[]``. "No Product A
+        forecast" has to be a positive fact on the figure rather than silence:
+        ARCHITECTURE.md 6.6 is a sibling endpoint that served a three-month-old
+        forecast as current and the dashboard rendered it without question. The
+        absent case therefore records ``{'available': False}`` and the badge in
+        ``app.py`` reads the figure, so it cannot disagree with what was drawn
+        (which also keeps a figure served from ``plot_cache_manager`` honest).
+
+        Guards, each of which drops the whole run rather than drawing it:
+
+        * no ``issue_date`` -- an undated forecast must not be drawable at all;
+        * any negative value in the mean or any quantile -- belt-and-braces
+          behind the adapter's own guard and the database CHECK constraints;
+        * a missing quantile column -- a partial fan would be read as a full one.
+
+        ``valid_date`` is a **local calendar day** (Pacific 07Z-07Z / Mountain
+        06Z-06Z, per basin in ``window_start_utc_hour``), so it is plotted on
+        that calendar day's day-of-water-year and never re-localised.
+
+        Parameters
+        ----------
+        fig : go.Figure
+        ensemble_data : list
+            List of dicts from ``EnsembleForecastAdapter.get_forecasts()``:
+            run_date, model_label, model_key, source, data (DataFrame with
+            datetime / discharge_cfs / q05..q95), plus run and freshness.
+            0 or 1 entries -- ``latest/`` serves one current run per basin.
+        """
+        # Paul Tol muted wine/rose: colourblind-safe and clear of the three
+        # existing forecast overlays (NWRFC violet, ResidCast teal/green/blue,
+        # EA-LSTM amber, blended purple) and of the light-blue observed bands.
+        _LINE = "#882255"       # wine -- q50
+        _MEAN = "#CC6677"       # rose -- mean
+        _EDGE = "rgba(136, 34, 85, 0)"
+        _BAND_OUTER = "rgba(136, 34, 85, 0.16)"
+        _BAND_INNER = "rgba(136, 34, 85, 0.34)"
+        # Muted styling for a stale run: a faded fan and thin dotted lines.
+        _STALE_BAND_OUTER = "rgba(136, 34, 85, 0.07)"
+        _STALE_BAND_INNER = "rgba(136, 34, 85, 0.15)"
+
+        _QUANTILE_COLS = ("q05", "q25", "q50", "q75", "q95")
+
+        def _mark(state: dict) -> None:
+            existing = fig.layout.meta
+            merged = dict(existing) if isinstance(existing, dict) else {}
+            merged["product_a"] = state
+            fig.update_layout(meta=merged)
+
+        if not ensemble_data:
+            _mark({"available": False, "issue_date": None, "reason": "no_run"})
+            return fig
+
+        try:
+            entry = ensemble_data[0]
+            freshness = entry.get("freshness") or {}
+            run = entry.get("run") or {}
+            issue_date = str(run.get("issue_date") or entry.get("run_date") or "")[:10]
+
+            if not issue_date:
+                logger.warning(
+                    "Product A overlay: run has no issue_date; refusing to draw "
+                    "an undated forecast"
+                )
+                _mark({"available": False, "issue_date": None, "reason": "no_issue_date"})
+                return fig
+
+            fc_df = entry.get("data")
+            if fc_df is None or fc_df.empty or "datetime" not in fc_df.columns:
+                _mark({"available": False, "issue_date": issue_date, "reason": "no_rows"})
+                return fig
+
+            missing = [c for c in _QUANTILE_COLS if c not in fc_df.columns]
+            if missing:
+                logger.warning(
+                    "Product A overlay: run %s is missing quantile columns %s; "
+                    "a partial fan would be read as a full one -- dropping",
+                    issue_date, missing,
+                )
+                _mark({"available": False, "issue_date": issue_date,
+                       "reason": "missing_quantiles"})
+                return fig
+
+            fc_data = fc_df.copy()
+            fc_data["datetime"] = pd.to_datetime(fc_data["datetime"], errors="coerce")
+            fc_data = fc_data.dropna(subset=["datetime"])
+            if fc_data.empty:
+                _mark({"available": False, "issue_date": issue_date, "reason": "no_rows"})
+                return fig
+
+            # valid_date is already a local calendar day; dropping a tz keeps the
+            # wall-clock date rather than shifting it.
+            if fc_data["datetime"].dt.tz is not None:
+                fc_data["datetime"] = fc_data["datetime"].dt.tz_localize(None)
+
+            mean_col = next(
+                (c for c in fc_data.columns
+                 if any(t in c.lower() for t in ["discharge", "flow", "cfs"])),
+                None,
+            )
+            if mean_col is None:
+                _mark({"available": False, "issue_date": issue_date,
+                       "reason": "no_mean_column"})
+                return fig
+
+            value_cols = [mean_col, *_QUANTILE_COLS]
+            if (fc_data[value_cols] < 0).any().any():
+                logger.warning(
+                    "Product A overlay: refusing to draw run %s -- negative "
+                    "discharge in the forecast (min %.4f)",
+                    issue_date, float(fc_data[value_cols].min().min()),
+                )
+                _mark({"available": False, "issue_date": issue_date,
+                       "reason": "negative_discharge"})
+                return fig
+
+            def _fractional_day_of_wy(d):
+                if d.month >= WATER_YEAR_START:
+                    wy_start = pd.Timestamp(d.year, WATER_YEAR_START, 1)
+                else:
+                    wy_start = pd.Timestamp(d.year - 1, WATER_YEAR_START, 1)
+                return (d - wy_start).total_seconds() / 86400.0 + 1.0
+
+            fc_data["day_of_wy"] = fc_data["datetime"].map(_fractional_day_of_wy)
+            fc_data = fc_data.sort_values("day_of_wy")
+            fc_data["hover_date"] = fc_data["datetime"].dt.strftime("%b %-d")
+
+            stale = bool(freshness.get("stale"))
+            age_days = freshness.get("age_days")
+            age_suffix = ""
+            if stale and isinstance(age_days, int):
+                age_suffix = f" · {age_days} day{'s' if age_days != 1 else ''} old"
+            # Every legend entry carries its issue date -- the structural guard
+            # against a forecast being read as current (ARCHITECTURE.md 6.6).
+            stamp = f" — issued {issue_date}{age_suffix}"
+
+            band_outer = _STALE_BAND_OUTER if stale else _BAND_OUTER
+            band_inner = _STALE_BAND_INNER if stale else _BAND_INNER
+            line_width = 1.5 if stale else 2.5
+            line_dash = "dot" if stale else "solid"
+
+            x = fc_data["day_of_wy"]
+
+            # ── Outer band: q05-q95 (lightest, drawn first so the inner band
+            #    renders on top of it). Pure band, no hover, matching the
+            #    observed percentile bands.
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q95"], mode="lines", line=dict(color=_EDGE),
+                showlegend=False, name="Product A q95", hoverinfo="skip",
+            ))
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q05"], mode="lines", line=dict(color=_EDGE),
+                fill="tonexty", fillcolor=band_outer,
+                showlegend=True,
+                name=f"Product A quantiles (q05–q95){stamp}",
+                hoverinfo="skip",
+            ))
+
+            # ── Inner band: q25-q75 (darker)
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q75"], mode="lines", line=dict(color=_EDGE),
+                showlegend=False, name="Product A q75", hoverinfo="skip",
+            ))
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q25"], mode="lines", line=dict(color=_EDGE),
+                fill="tonexty", fillcolor=band_inner,
+                showlegend=True,
+                name=f"Product A quantiles (q25–q75){stamp}",
+                hoverinfo="skip",
+            ))
+
+            # ── q50 (the Vincent-average median) and the mean, as two lines.
+            #    They are genuinely different series -- the adapter pins
+            #    discharge_cfs to mean_cfs, not to q50.
+            median_name = f"Product A median q50{stamp}"
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q50"], mode="lines", name=median_name,
+                showlegend=True,
+                line=dict(color=_LINE, width=line_width, dash=line_dash),
+                customdata=fc_data["hover_date"],
+                hovertemplate=(
+                    f"<b>{median_name}</b><br>"
+                    "%{customdata}<br>"
+                    "q50: %{y:,.0f} cfs<extra></extra>"
+                ),
+            ))
+            mean_name = f"Product A mean{stamp}"
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data[mean_col], mode="lines", name=mean_name,
+                showlegend=True,
+                line=dict(color=_MEAN, width=line_width, dash="longdash"),
+                customdata=fc_data["hover_date"],
+                hovertemplate=(
+                    f"<b>{mean_name}</b><br>"
+                    "%{customdata}<br>"
+                    "Mean: %{y:,.0f} cfs<extra></extra>"
+                ),
+            ))
+
+            _mark({
+                "available": True,
+                "issue_date": issue_date,
+                "age_days": age_days,
+                "stale": stale,
+                "stale_reason": freshness.get("stale_reason"),
+                "stale_threshold_days": freshness.get("stale_threshold_days"),
+                "expected_issue_date": freshness.get("expected_issue_date"),
+                "missing_issue_dates": freshness.get("missing_issue_dates") or [],
+                # Surfaced verbatim, never reworded or re-derived.
+                "quantile_basis": entry.get("quantile_basis"),
+                "n_members_means": entry.get("n_members_means"),
+                "prediction_kind": entry.get("prediction_kind"),
+            })
+
+        except Exception as exc:
+            logger.warning("Error adding Product A ensemble overlay: %s", exc)
+            _mark({"available": False, "issue_date": None, "reason": "error"})
 
         return fig
 

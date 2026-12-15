@@ -89,14 +89,21 @@ class SimplifiedFilterPanel:
                 className="rail-hint d-block",
                 children="Served a bias-corrected ResidCast forecast (~215)",
             ),
+            # Replaces the EA-LSTM toggle (37 CAMELS-overlap stations read from
+            # config/resid_cast_stations.json, which in production has zero
+            # ealstm_available entries and so emptied the map). Product A's
+            # available set comes from the API.
             dbc.Switch(
-                id="ealstm-filter",
-                label="EA-LSTM forecast stations",
+                id="product-a-filter",
+                label="Product A ensemble stations",
                 value=False,
             ),
             html.Small(
                 className="rail-hint d-block",
-                children="CAMELS-overlap basins with precipitation-runoff forecasts (37 stations)",
+                children=(
+                    "Basins with a current 14-day Product A ensemble forecast "
+                    "(512 basins, 69 of them in BC)"
+                ),
             ),
         )
 

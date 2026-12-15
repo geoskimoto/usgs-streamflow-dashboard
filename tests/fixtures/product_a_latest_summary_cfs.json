@@ -1,0 +1,155 @@
+{
+  "variant": {
+    "key": "caravan_mamba_ens",
+    "version": "v1.2.0",
+    "prediction_kind": "quantile_vincent",
+    "quantile_levels": [
+      0.05,
+      0.25,
+      0.5,
+      0.75,
+      0.95
+    ],
+    "quantile_basis": "vincent_average_over_8_checkpoints",
+    "horizon_days": 14,
+    "storage_unit": "mm_day",
+    "lifecycle_status": "active"
+  },
+  "units": "cfs",
+  "summary": true,
+  "count": 12,
+  "basins": [
+    {
+      "basin_key": "camels_12381400",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 149.1833,
+      "mean_cfs": 33.5813301855724
+    },
+    {
+      "basin_key": "camels_13083000",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 134.6794,
+      "mean_cfs": 11.476695250477942
+    },
+    {
+      "basin_key": "camels_13161500",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 989.3755,
+      "mean_cfs": 32.563107755868195
+    },
+    {
+      "basin_key": "camels_13240000",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 126.6504,
+      "mean_cfs": 25.572189872905607
+    },
+    {
+      "basin_key": "camels_13313000",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 564.6174,
+      "mean_cfs": 81.78408464290243
+    },
+    {
+      "basin_key": "hysets_08NA002",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 6663.2389,
+      "mean_cfs": 681.6037802564292
+    },
+    {
+      "basin_key": "hysets_08NA006",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 1846.5882,
+      "mean_cfs": 387.69910659969656
+    },
+    {
+      "basin_key": "hysets_08NB005",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 9695.4039,
+      "mean_cfs": 1097.8981092939491
+    },
+    {
+      "basin_key": "hysets_08NB012",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 588.0902,
+      "mean_cfs": 141.35109879282234
+    },
+    {
+      "basin_key": "hysets_08NB014",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 428.5087,
+      "mean_cfs": 111.62453129241904
+    },
+    {
+      "basin_key": "hysets_08NB016",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 81.216,
+      "mean_cfs": 38.392217363709925
+    },
+    {
+      "basin_key": "hysets_08NB019",
+      "issue_date": "2026-12-15",
+      "age_days": 0,
+      "stale": false,
+      "stale_reason": null,
+      "status": "ok",
+      "summary_lead": 1,
+      "area_km2_used": 1150.6998,
+      "mean_cfs": 1019.034774907935
+    }
+  ]
+}
