@@ -180,6 +180,7 @@ pytest -v -s tests/test_data_manager.py   # Specific file
 - **Single source of truth:** if a utility exists in `utils/`, use it — do not reimplement in `app.py` or a component.
 - **Fallback plots:** `viz_manager` tries `streamflow_analyzer` first, then falls back to `water_year_datetime`. Do not remove the fallback.
 - **Stats cache:** `data/stats_cache/<site_id>_WY<year>.parquet` holds per-day-of-WY percentile bands + mean/median. Valid for the entire current water year; auto-rebuilds at Oct 1. Use `manage_cache.py rebuild_stats` to pre-warm. Never commit or rsync this directory — let it build on each environment independently.
+- **Plot cache holds the hydrograph only — never a forecast.** `data/plot_cache/` entries are valid until Oct 1, so anything baked into one keeps being served for months. `viz_manager.create_water_year_base()` builds what is cached (percentile bands, long-term mean/median, current-WY trace, real-time trace, month-day axis); `viz_manager.add_forecast_layers()` draws every forecast overlay — Product A, NWRFC, ResidCast, EA-LSTM, blended — plus the "Today" rule and the range buttons on **every** render, including on a cache hit. The range buttons belong there because `_add_range_controls` derives the Forecast window's y-range from the forecast traces. `plot_cache_manager` stamps `figure_content="historical_only"`; an entry without it was written before this split and is treated as a miss. A cached forecast is ARCHITECTURE.md §6.6 one layer up, and the NWRFC/ResidCast traces carry no issue date at all, so a stale one cannot even be recognised.
 
 ---
 
@@ -289,7 +290,8 @@ overlay is unaffected.
    state on `fig.layout.meta['product_a']`. `app.product_a_badge()` reads that, so
    a figure served from `plot_cache_manager` cannot be badged fresher than the
    traces it carries. No run → "No Product A forecast available for this basin",
-   stated rather than left blank.
+   stated rather than left blank. Since B7 the fan is redrawn on every render
+   (`add_forecast_layers`), so the traces are today's and the badge follows them.
 
 Map layer: `data_manager.get_product_a_station_ids()` →
 `EnsembleForecastAdapter.forecast_site_ids()` → the bulk
