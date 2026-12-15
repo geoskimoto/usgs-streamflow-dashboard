@@ -185,7 +185,7 @@ def test_values_are_passed_through_unscaled(monkeypatch, registry_basins, latest
 
 
 def test_run_is_rejected_if_the_server_did_not_honour_units_cfs(
-    monkeypatch, registry_basins, latest_body
+    monkeypatch, registry_basins, latest_body, caplog
 ):
     """If the response comes back in mm_day the keys are mean_mm_day etc.
 
@@ -196,6 +196,38 @@ def test_run_is_rejected_if_the_server_did_not_honour_units_cfs(
     for lead in body["leads"]:
         for q in ("mean", "q05", "q25", "q50", "q75", "q95"):
             lead[f"{q}_mm_day"] = lead.pop(f"{q}_cfs")
+    adapter, _ = _adapter(monkeypatch, registry_basins, body)
+    with caplog.at_level(logging.WARNING, logger="resid_cast.ensemble_forecast_adapter"):
+        assert adapter.get_forecasts("12092000") == []
+    # Must be rejected AS A UNIT MISMATCH, not incidentally as malformed leads --
+    # otherwise the operator cannot tell a unit bug from a schema bug.
+    assert any(
+        "units" in r.getMessage() for r in caplog.records
+    ), f"expected a units warning, got {[r.getMessage() for r in caplog.records]}"
+
+
+def test_units_guard_fires_even_when_the_cfs_keys_are_present(
+    monkeypatch, registry_basins, latest_body, caplog
+):
+    """Isolates the units check from the malformed-leads KeyError handler.
+
+    The body declares mm_day but keeps *_cfs key names, so parsing would
+    SUCCEED. Only the explicit units check can reject this. Without this case
+    the test above passes on the KeyError handler instead, and disabling the
+    units check goes undetected.
+    """
+    body = json.loads(json.dumps(latest_body))
+    body["units"] = "mm_day"          # keys deliberately left as *_cfs
+    adapter, _ = _adapter(monkeypatch, registry_basins, body)
+    with caplog.at_level(logging.WARNING, logger="resid_cast.ensemble_forecast_adapter"):
+        result = adapter.get_forecasts("12092000")
+    assert result == [], "a mm_day-declared run must not be served as cfs"
+    assert any("units" in r.getMessage() for r in caplog.records)
+
+
+def test_missing_units_field_is_rejected(monkeypatch, registry_basins, latest_body):
+    body = json.loads(json.dumps(latest_body))
+    body.pop("units")
     adapter, _ = _adapter(monkeypatch, registry_basins, body)
     assert adapter.get_forecasts("12092000") == []
 

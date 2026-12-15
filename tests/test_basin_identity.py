@@ -10,6 +10,7 @@ Fixtures are captured, not live:
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import pytest
@@ -216,6 +217,32 @@ def test_bc_site_id_resolves_under_the_ec_agency(index):
     """A DataOps EC station_number resolves to its WSC-labelled basin."""
     assert index.basin_key_for_site("08NL004", agency="EC") == "hysets_08NL004"
     assert index.basin_key_for_site("08NL004", agency="WSC") == "hysets_08NL004"
+
+
+def test_registry_only_index_does_not_log_a_bogus_join_result(
+    product_a_basins, caplog
+):
+    """A registry-only index (no DataOps side) is for key lookup only.
+
+    Logging "0/512 matched" there -- with all 512 keys inlined -- would be both
+    wrong and an hourly log flood, since the adapter rebuilds this on every
+    registry cache refresh.
+    """
+    with caplog.at_level(logging.INFO, logger="resid_cast.basin_identity"):
+        BasinIdentityIndex(product_a_basins, {})
+    assert not [
+        r for r in caplog.records if "identity resolution" in r.getMessage()
+    ], "registry-only index must not report a DataOps join result"
+
+
+def test_real_join_still_logs_its_result(product_a_basins, dataops_stations, caplog):
+    """The counterpart: a genuine join DOES report, or the guard above would
+    have silenced a useful diagnostic."""
+    with caplog.at_level(logging.INFO, logger="resid_cast.basin_identity"):
+        BasinIdentityIndex(product_a_basins, dataops_stations)
+    msgs = [r.getMessage() for r in caplog.records if "identity resolution" in r.getMessage()]
+    assert len(msgs) == 1
+    assert "506/512" in msgs[0]
 
 
 def test_product_a_site_ids_covers_all_512(index):

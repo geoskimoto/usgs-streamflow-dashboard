@@ -115,7 +115,11 @@ class BasinIdentityIndex:
                 self.unmatched.append(basin)
                 self.unmatched_pairs.add((raw_agency, code))
 
-        if self.unmatched:
+        # Only report a join result when a DataOps side was actually supplied.
+        # The adapter builds a registry-only index (dataops_stations={}) purely
+        # for site_id -> basin_key lookup; logging "0/512 matched" there, with
+        # all 512 keys, would be both wrong and an hourly log flood.
+        if station_pairs and self.unmatched:
             logger.info(
                 "Product A identity resolution: %d/%d basins matched DataOps; "
                 "%d unmatched: %s",
