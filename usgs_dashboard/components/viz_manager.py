@@ -114,6 +114,7 @@ class VisualizationManager:
                              resid_cast_data: list = None,
                              precip_runoff_data: list = None,
                              blended_data: list = None,
+                             ensemble_data: list = None,
                              history_mode: str = "all", unit: str = 'cfs') -> go.Figure:
         """
         Create streamflow visualization plot.
@@ -190,6 +191,12 @@ class VisualizationManager:
         # Add model-blender blended forecast overlay
         if plot_type == 'water_year' and blended_data:
             fig = self._add_blended_overlay(fig, blended_data)
+
+        # Add the Product A quantile fan. Called unconditionally (unlike the
+        # overlays above) so the figure records "no Product A forecast" as a
+        # fact rather than as silence -- see _add_ensemble_overlay.
+        if plot_type == 'water_year':
+            fig = self._add_ensemble_overlay(fig, ensemble_data)
 
         # Add range slider and window buttons to water year plots
         if plot_type == 'water_year':
@@ -443,6 +450,7 @@ class VisualizationManager:
         resid_cast_data: list = None,
         precip_runoff_data: list = None,
         blended_data: list = None,
+        ensemble_data: list = None,
         data_manager=None,
         unit: str = 'cfs',
     ) -> go.Figure:
@@ -640,6 +648,9 @@ class VisualizationManager:
             fig = self._add_precip_overlay(fig, precip_runoff_data)
         if blended_data:
             fig = self._add_blended_overlay(fig, blended_data)
+        # Unconditional -- the absent state is load-bearing. See
+        # _add_ensemble_overlay.
+        fig = self._add_ensemble_overlay(fig, ensemble_data)
 
         # ── Range controls ─────────────────────────────────────────────────
         fig = self._add_range_controls(fig, current_day_of_wy)
@@ -1421,6 +1432,245 @@ class VisualizationManager:
 
         except Exception as exc:
             logger.warning("Error adding blended forecast overlay: %s", exc)
+
+        return fig
+
+    @unit_labelled(False)
+    def _add_ensemble_overlay(self, fig: go.Figure, ensemble_data: list, unit: str = 'cfs') -> go.Figure:
+        """Add the Product A quantile fan to a water year plot.
+
+        Draws a **band**, not members. The five quantiles Product A publishes
+        (q05, q25, q50, q75, q95) are a Vincent average over 8 model
+        checkpoints -- they are not an ensemble, so they are never drawn as
+        individual traces and no spread, standard deviation or member count is
+        ever derived from them. ``quantile_basis`` and ``n_members_means`` come
+        back from the API precisely so the UI surfaces the service's own wording
+        instead of inventing its own; both are recorded verbatim on
+        ``fig.layout.meta['product_a']``.
+
+        Follows the nested-band idiom already used for the observed percentile
+        bands (``viz_manager.py:484-520``): the upper edge is added first with an
+        invisible line, the lower edge second with ``fill="tonexty"``, so the
+        fill runs upward from the lower bound. Two bands at decreasing opacity
+        outward (q05-q95 light, q25-q75 darker), then q50 and the mean as lines.
+
+        Unlike the other three overlays this is called **unconditionally** by
+        both plot builders, including with ``None``/``[]``. "No Product A
+        forecast" has to be a positive fact on the figure rather than silence:
+        ARCHITECTURE.md 6.6 is a sibling endpoint that served a three-month-old
+        forecast as current and the dashboard rendered it without question. The
+        absent case therefore records ``{'available': False}`` and the badge in
+        ``app.py`` reads the figure, so it cannot disagree with what was drawn
+        (which also keeps a figure served from ``plot_cache_manager`` honest).
+
+        Guards, each of which drops the whole run rather than drawing it:
+
+        * no ``issue_date`` -- an undated forecast must not be drawable at all;
+        * any negative value in the mean or any quantile -- belt-and-braces
+          behind the adapter's own guard and the database CHECK constraints;
+        * a missing quantile column -- a partial fan would be read as a full one.
+
+        ``valid_date`` is a **local calendar day** (Pacific 07Z-07Z / Mountain
+        06Z-06Z, per basin in ``window_start_utc_hour``), so it is plotted on
+        that calendar day's day-of-water-year and never re-localised.
+
+        Parameters
+        ----------
+        fig : go.Figure
+        ensemble_data : list
+            List of dicts from ``EnsembleForecastAdapter.get_forecasts()``:
+            run_date, model_label, model_key, source, data (DataFrame with
+            datetime / discharge_cfs / q05..q95), plus run and freshness.
+            0 or 1 entries -- ``latest/`` serves one current run per basin.
+        """
+        # Paul Tol muted wine/rose: colourblind-safe and clear of the three
+        # existing forecast overlays (NWRFC violet, ResidCast teal/green/blue,
+        # EA-LSTM amber, blended purple) and of the light-blue observed bands.
+        _LINE = "#882255"       # wine -- q50
+        _MEAN = "#CC6677"       # rose -- mean
+        _EDGE = "rgba(136, 34, 85, 0)"
+        _BAND_OUTER = "rgba(136, 34, 85, 0.16)"
+        _BAND_INNER = "rgba(136, 34, 85, 0.34)"
+        # Muted styling for a stale run: a faded fan and thin dotted lines.
+        _STALE_BAND_OUTER = "rgba(136, 34, 85, 0.07)"
+        _STALE_BAND_INNER = "rgba(136, 34, 85, 0.15)"
+
+        _QUANTILE_COLS = ("q05", "q25", "q50", "q75", "q95")
+
+        def _mark(state: dict) -> None:
+            existing = fig.layout.meta
+            merged = dict(existing) if isinstance(existing, dict) else {}
+            merged["product_a"] = state
+            fig.update_layout(meta=merged)
+
+        if not ensemble_data:
+            _mark({"available": False, "issue_date": None, "reason": "no_run"})
+            return fig
+
+        try:
+            entry = ensemble_data[0]
+            freshness = entry.get("freshness") or {}
+            run = entry.get("run") or {}
+            issue_date = str(run.get("issue_date") or entry.get("run_date") or "")[:10]
+
+            if not issue_date:
+                logger.warning(
+                    "Product A overlay: run has no issue_date; refusing to draw "
+                    "an undated forecast"
+                )
+                _mark({"available": False, "issue_date": None, "reason": "no_issue_date"})
+                return fig
+
+            fc_df = entry.get("data")
+            if fc_df is None or fc_df.empty or "datetime" not in fc_df.columns:
+                _mark({"available": False, "issue_date": issue_date, "reason": "no_rows"})
+                return fig
+
+            missing = [c for c in _QUANTILE_COLS if c not in fc_df.columns]
+            if missing:
+                logger.warning(
+                    "Product A overlay: run %s is missing quantile columns %s; "
+                    "a partial fan would be read as a full one -- dropping",
+                    issue_date, missing,
+                )
+                _mark({"available": False, "issue_date": issue_date,
+                       "reason": "missing_quantiles"})
+                return fig
+
+            fc_data = fc_df.copy()
+            fc_data["datetime"] = pd.to_datetime(fc_data["datetime"], errors="coerce")
+            fc_data = fc_data.dropna(subset=["datetime"])
+            if fc_data.empty:
+                _mark({"available": False, "issue_date": issue_date, "reason": "no_rows"})
+                return fig
+
+            # valid_date is already a local calendar day; dropping a tz keeps the
+            # wall-clock date rather than shifting it.
+            if fc_data["datetime"].dt.tz is not None:
+                fc_data["datetime"] = fc_data["datetime"].dt.tz_localize(None)
+
+            mean_col = next(
+                (c for c in fc_data.columns
+                 if any(t in c.lower() for t in ["discharge", "flow", "cfs"])),
+                None,
+            )
+            if mean_col is None:
+                _mark({"available": False, "issue_date": issue_date,
+                       "reason": "no_mean_column"})
+                return fig
+
+            value_cols = [mean_col, *_QUANTILE_COLS]
+            if (fc_data[value_cols] < 0).any().any():
+                logger.warning(
+                    "Product A overlay: refusing to draw run %s -- negative "
+                    "discharge in the forecast (min %.4f)",
+                    issue_date, float(fc_data[value_cols].min().min()),
+                )
+                _mark({"available": False, "issue_date": issue_date,
+                       "reason": "negative_discharge"})
+                return fig
+
+            def _fractional_day_of_wy(d):
+                if d.month >= WATER_YEAR_START:
+                    wy_start = pd.Timestamp(d.year, WATER_YEAR_START, 1)
+                else:
+                    wy_start = pd.Timestamp(d.year - 1, WATER_YEAR_START, 1)
+                return (d - wy_start).total_seconds() / 86400.0 + 1.0
+
+            fc_data["day_of_wy"] = fc_data["datetime"].map(_fractional_day_of_wy)
+            fc_data = fc_data.sort_values("day_of_wy")
+            fc_data["hover_date"] = fc_data["datetime"].dt.strftime("%b %-d")
+
+            stale = bool(freshness.get("stale"))
+            age_days = freshness.get("age_days")
+            age_suffix = ""
+            if stale and isinstance(age_days, int):
+                age_suffix = f" · {age_days} day{'s' if age_days != 1 else ''} old"
+            # Every legend entry carries its issue date -- the structural guard
+            # against a forecast being read as current (ARCHITECTURE.md 6.6).
+            stamp = f" — issued {issue_date}{age_suffix}"
+
+            band_outer = _STALE_BAND_OUTER if stale else _BAND_OUTER
+            band_inner = _STALE_BAND_INNER if stale else _BAND_INNER
+            line_width = 1.5 if stale else 2.5
+            line_dash = "dot" if stale else "solid"
+
+            x = fc_data["day_of_wy"]
+
+            # ── Outer band: q05-q95 (lightest, drawn first so the inner band
+            #    renders on top of it). Pure band, no hover, matching the
+            #    observed percentile bands.
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q95"], mode="lines", line=dict(color=_EDGE),
+                showlegend=False, name="Product A q95", hoverinfo="skip",
+            ))
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q05"], mode="lines", line=dict(color=_EDGE),
+                fill="tonexty", fillcolor=band_outer,
+                showlegend=True,
+                name=f"Product A quantiles (q05–q95){stamp}",
+                hoverinfo="skip",
+            ))
+
+            # ── Inner band: q25-q75 (darker)
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q75"], mode="lines", line=dict(color=_EDGE),
+                showlegend=False, name="Product A q75", hoverinfo="skip",
+            ))
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q25"], mode="lines", line=dict(color=_EDGE),
+                fill="tonexty", fillcolor=band_inner,
+                showlegend=True,
+                name=f"Product A quantiles (q25–q75){stamp}",
+                hoverinfo="skip",
+            ))
+
+            # ── q50 (the Vincent-average median) and the mean, as two lines.
+            #    They are genuinely different series -- the adapter pins
+            #    discharge_cfs to mean_cfs, not to q50.
+            median_name = f"Product A median q50{stamp}"
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data["q50"], mode="lines", name=median_name,
+                showlegend=True,
+                line=dict(color=_LINE, width=line_width, dash=line_dash),
+                customdata=fc_data["hover_date"],
+                hovertemplate=(
+                    f"<b>{median_name}</b><br>"
+                    "%{customdata}<br>"
+                    "q50: %{y:,.0f} cfs<extra></extra>"
+                ),
+            ))
+            mean_name = f"Product A mean{stamp}"
+            fig.add_trace(go.Scatter(
+                x=x, y=fc_data[mean_col], mode="lines", name=mean_name,
+                showlegend=True,
+                line=dict(color=_MEAN, width=line_width, dash="longdash"),
+                customdata=fc_data["hover_date"],
+                hovertemplate=(
+                    f"<b>{mean_name}</b><br>"
+                    "%{customdata}<br>"
+                    "Mean: %{y:,.0f} cfs<extra></extra>"
+                ),
+            ))
+
+            _mark({
+                "available": True,
+                "issue_date": issue_date,
+                "age_days": age_days,
+                "stale": stale,
+                "stale_reason": freshness.get("stale_reason"),
+                "stale_threshold_days": freshness.get("stale_threshold_days"),
+                "expected_issue_date": freshness.get("expected_issue_date"),
+                "missing_issue_dates": freshness.get("missing_issue_dates") or [],
+                # Surfaced verbatim, never reworded or re-derived.
+                "quantile_basis": entry.get("quantile_basis"),
+                "n_members_means": entry.get("n_members_means"),
+                "prediction_kind": entry.get("prediction_kind"),
+            })
+
+        except Exception as exc:
+            logger.warning("Error adding Product A ensemble overlay: %s", exc)
+            _mark({"available": False, "issue_date": None, "reason": "error"})
 
         return fig
 
