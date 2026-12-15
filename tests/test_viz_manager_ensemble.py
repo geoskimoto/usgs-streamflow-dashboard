@@ -408,6 +408,42 @@ def test_cms_does_not_rescale_the_values_in_the_overlay():
     assert list(cfs.data[1].y) == list(cms.data[1].y)
 
 
+def test_the_data_layer_converts_every_quantile_column_to_cms():
+    """The conversion that feeds this overlay must move the whole fan.
+
+    convert_forecast_runs() selects columns by name ('discharge'/'flow'/'cfs')
+    and matches none of q05..q95, so reusing it would convert discharge_cfs and
+    leave the fan in cfs on an m3/s axis -- a 35x error drawn as a plausible
+    band. convert_ensemble_runs() exists for exactly that.
+    """
+    from usgs_dashboard.data.data_manager import USGSDataManager
+    from usgs_dashboard.utils.units import CFS_PER_CMS
+
+    runs = _entry()
+    before = runs[0]["data"].copy()
+    out = USGSDataManager.convert_ensemble_runs(runs, "cms")
+    after = out[0]["data"]
+    for col in ("discharge_cfs", *_QUANTILES):
+        assert after[col].iloc[0] == pytest.approx(before[col].iloc[0] / CFS_PER_CMS), col
+    # Non-flow columns are left alone.
+    assert list(after["lead"]) == list(before["lead"])
+    assert list(after["n_members"]) == list(before["n_members"])
+
+
+def test_the_data_layer_leaves_cfs_untouched():
+    from usgs_dashboard.data.data_manager import USGSDataManager
+    runs = _entry()
+    assert USGSDataManager.convert_ensemble_runs(runs, "cfs") is runs
+
+
+def test_convert_forecast_runs_would_have_missed_the_quantiles():
+    """Pins *why* convert_ensemble_runs exists, so it is not 'simplified' away."""
+    from usgs_dashboard.data.data_manager import USGSDataManager
+    out = USGSDataManager.convert_forecast_runs(_entry(), "cms")
+    df = out[0]["data"]
+    assert df["q05"].iloc[0] == pytest.approx(_frame()["q05"].iloc[0])
+
+
 def test_units_py_flow_column_pattern_catches_every_quantile_column():
     """q05..q95 are two-digit; ^q\\d+$ is asserted, not assumed.
 
