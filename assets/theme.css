@@ -321,6 +321,28 @@ body.dark-mode ::-webkit-scrollbar-thumb { background-color: var(--line); border
 .rail-section .form-switch { margin-bottom: 2px; padding-top: 2px; }
 .rail-section .form-check-label { font-size: 13px; color: var(--fg); }
 .rail-checklist .form-check { padding-top: 1px; padding-bottom: 1px; }
+/* Per-model descriptions. Same Details/Summary collapsible as .detail-info, so
+   the rail gains no second pattern; styled quieter because it is reference text
+   sitting under a control, not a control. */
+.rail-note { margin: 0 0 12px; }
+.rail-note-summary {
+    cursor: pointer;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .06em;
+    color: var(--fg-3);
+}
+.rail-note[open] .rail-note-summary { margin-bottom: 6px; }
+.rail-note-body {
+    margin: 0 0 6px;
+    padding-left: 8px;
+    border-left: 2px solid var(--line);
+    color: var(--fg-2);
+    font-size: 12px;
+    line-height: 1.4;
+}
+.rail-note-caveat { border-left-color: var(--accent); }
+.rail-note-source { padding-left: 8px; font-family: var(--font-mono); font-size: 11px; }
 .rail-segmented { display: flex; width: 100%; }
 .rail-segmented .form-check { flex: 1; margin: 0; padding: 0; }
 .rail-segmented .btn { width: 100%; border-radius: 0; margin: 0; }

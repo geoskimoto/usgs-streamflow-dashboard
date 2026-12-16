@@ -38,6 +38,17 @@ MAP_CONFIG = {
     'style': MAPBOX_STYLE
 }
 
+# User-facing name of precip-runoff-cast's ensemble product. It leads with the
+# forcing, which is what most affects day-to-day skill, and reads naturally
+# beside "NWRFC" since both start with their data source.
+#
+# DISPLAY LAYER ONLY. The internals keep their own vocabulary on purpose: the
+# variant key is still `caravan_mamba_ens`, the routes are still
+# /api/v1/ensemble-forecasts/, and the database vocabulary is unchanged. One
+# constant rather than a literal per module, so a half-rename -- a UI that names
+# the same thing two ways -- cannot happen quietly.
+ENSEMBLE_MODEL_NAME = "ECMWF-Mamba Ensemble"
+
 # Data Settings
 CACHE_DURATION = 120 * 24 * 3600  # days * 24 hours in seconds
 MAX_YEARS_LOAD = 120  # Extended to capture full historical record from 1910

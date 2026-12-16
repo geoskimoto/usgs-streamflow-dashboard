@@ -7,6 +7,8 @@ Provides clean, reliable filtering based on available data fields.
 import dash_bootstrap_components as dbc
 from dash import html, dcc
 
+from ..utils.config import ENSEMBLE_MODEL_NAME
+
 
 class SimplifiedFilterPanel:
     """Simplified, reliable filtering component for USGS dashboard."""
@@ -20,6 +22,22 @@ class SimplifiedFilterPanel:
         return html.Section(
             [html.H3(title, className="rail-heading"), *children],
             className="rail-section",
+        )
+
+    @staticmethod
+    def _model_note(name: str, *body) -> html.Details:
+        """A collapsed description of one forecast source.
+
+        ``Details``/``Summary`` is the collapsible the detail panel already uses
+        for "Station information", so this introduces no second pattern and no
+        callback: the browser does the toggling.
+
+        Collapsed by default. The rail is navigation; three paragraphs of prose
+        expanded would push the filters below the fold.
+        """
+        return html.Details(
+            [html.Summary(f"About {name}", className="rail-note-summary"), *body],
+            className="rail-note",
         )
 
     def create_filter_panel(self, legend=None) -> html.Div:
@@ -80,6 +98,27 @@ class SimplifiedFilterPanel:
                 className="rail-hint d-block",
                 children="Stations with NWRFC river forecast model assignments (~292)",
             ),
+            self._model_note(
+                "NWRFC",
+                html.P(
+                    "The official river forecast for this gauge from NOAA's "
+                    "Northwest River Forecast Center, read from StreamFlow "
+                    "DataOps: 6-hourly discharge out to about eight days.",
+                    className="rail-note-body",
+                ),
+                html.P(
+                    "It is a single deterministic CHPS run, so it carries no "
+                    "uncertainty band — one line, not a range.",
+                    className="rail-note-body",
+                ),
+                html.P(
+                    "Careful: one upstream pull a day refreshes it, at 02:30 "
+                    "PST, which runs before that morning's NWRFC issuance — "
+                    "so the newest run here is normally the previous Pacific "
+                    "day's. Every trace is labelled with its issue date; read it.",
+                    className="rail-note-body rail-note-caveat",
+                ),
+            ),
             dbc.Switch(
                 id="resid-cast-filter",
                 label="ResidCast-corrected stations",
@@ -89,21 +128,71 @@ class SimplifiedFilterPanel:
                 className="rail-hint d-block",
                 children="Served a bias-corrected ResidCast forecast (~215)",
             ),
+            self._model_note(
+                "ResidCast",
+                html.P(
+                    "A machine-learning correction of the NWRFC/CHPS forecast "
+                    "for lead days 0–8, served for roughly 250 gauges in "
+                    "Washington, Oregon, Idaho, Montana, Wyoming and Nevada.",
+                    className="rail-note-body",
+                ),
+                html.P(
+                    "For each gauge and lead group it learns that forecast's "
+                    "systematic error, then applies whichever correction a "
+                    "walk-forward cross-validation picked — damped toward "
+                    "CHPS, or keeping CHPS where no correction earned its place.",
+                    className="rail-note-body",
+                ),
+                html.P(
+                    "Careful: it corrects the NWRFC run rather than replacing "
+                    "it, so it inherits that run's weather and its issue time. "
+                    "Its measured skill is a median improvement across gauges, "
+                    "not a guarantee at any one of them.",
+                    className="rail-note-body rail-note-caveat",
+                ),
+            ),
             # Replaces the EA-LSTM toggle (37 CAMELS-overlap stations read from
             # config/resid_cast_stations.json, which in production has zero
-            # ealstm_available entries and so emptied the map). Product A's
+            # ealstm_available entries and so emptied the map). This layer's
             # available set comes from the API.
             dbc.Switch(
                 id="product-a-filter",
-                label="Product A ensemble stations",
+                label=f"{ENSEMBLE_MODEL_NAME} stations",
                 value=False,
             ),
             html.Small(
                 className="rail-hint d-block",
                 children=(
-                    "Basins with a current 14-day Product A ensemble forecast "
-                    "(512 basins, 69 of them in BC)"
+                    f"Basins with a current 14-day {ENSEMBLE_MODEL_NAME} "
+                    "forecast (512 basins, 69 of them in BC)"
                 ),
+            ),
+            self._model_note(
+                ENSEMBLE_MODEL_NAME,
+                html.P(
+                    "Daily mean flow for the next 14 days across 512 basins, "
+                    "69 of them in British Columbia, published as five "
+                    "quantiles (5th, 25th, 50th, 75th, 95th) alongside the mean.",
+                    className="rail-note-body",
+                ),
+                html.P(
+                    "It is driven by ECMWF's 00Z open-data ensemble weather "
+                    "forcing through a Mamba sequence model trained on the "
+                    "Caravan dataset. It is a complete model: it does not "
+                    "correct another forecast.",
+                    className="rail-note-body",
+                ),
+                html.P(
+                    "Careful: the fan is a quantile band, not a spread of "
+                    "ensemble members. Any member count you see describes the "
+                    "weather forcing, not the forecast.",
+                    className="rail-note-body rail-note-caveat",
+                ),
+                # Filled by app.update_ensemble_model_caveat from the read API's
+                # own self-describing fields, so the rail cannot say something
+                # the service does not. Empty until that callback runs, and
+                # explicit about it when the service reports nothing.
+                html.Div(id="ensemble-model-caveat", className="rail-note-source"),
             ),
         )
 

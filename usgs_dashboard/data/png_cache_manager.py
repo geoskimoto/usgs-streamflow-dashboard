@@ -8,15 +8,20 @@ A thumbnail is a pre-rendered image, so unlike the interactive figure it cannot
 have a forecast overlaid at render time (task B7) -- whatever forecast is in it
 was baked in when it was written. It also carries no legend, no hover and no
 "Cached Nd ago" badge, so the image itself is the only place its age can be
-shown. Task B8 therefore allows exactly one forecast in a thumbnail, the current
-Pacific day's NWRFC run, under two rules enforced here:
+shown. Task B8 therefore allows exactly one forecast in a thumbnail, the newest
+available NWRFC run, under two rules enforced here:
 
-* :func:`select_current_day_run` -- a run is eligible only if it was issued on
-  the current **Pacific** calendar day. ``forecast_runs.run_date`` is a UTC
-  ``timestamptz``, so that boundary is a timezone conversion, not a string slice.
+* :func:`select_newest_run` -- the newest run whose issue date can be read, in
+  **Pacific** terms. ``forecast_runs.run_date`` is a UTC ``timestamptz``, so
+  that day boundary is a timezone conversion, not a string slice. B8 restricted
+  this to the current Pacific day and measured that it can never match (the
+  only upstream pull runs hours before NWRFC issues that day's forecasts); the
+  owner relaxed it to the newest available run, dated on the image.
 * :func:`save` -- refuses to publish a figure carrying a forecast trace whose
   issue date is not drawn on it. Every thumbnail passes through ``save``, which
-  is why the invariant lives here instead of in each caller.
+  is why the invariant lives here instead of in each caller. This is the guard
+  the relaxation above leans on: an older run is honest only while the picture
+  says which day it came from.
 """
 
 import logging
@@ -106,17 +111,31 @@ def pacific_issue_date(run_date) -> "date | None":
     return dt.astimezone(PACIFIC_TZ).date()
 
 
-def select_current_day_run(runs, now: "datetime | None" = None) -> "dict | None":
-    """The newest NWRFC run issued on the current Pacific day, else None.
+def select_newest_run(runs, now: "datetime | None" = None) -> "dict | None":
+    """The newest NWRFC run available, whichever Pacific day it was issued on.
 
-    Deliberately strict: a run from an earlier Pacific day is not "the current
-    day's forecast", so it is dropped and the thumbnail keeps the hydrograph
-    alone. Showing it instead would be ARCHITECTURE.md 6.6 again -- an old run
-    presented as the current one.
+    B8 implemented this strictly -- current Pacific day only -- and then
+    measured that it can never match. StreamFlow DataOps has exactly one
+    enabled NWRFC pull and it runs at 10:30 UTC = 02:30 PST, hours *before*
+    NWRFC issues that Pacific day's forecasts (~07:30 PST), so every pull lands
+    the previous Pacific day. At 13:14 PST on 2026-12-15, with the Pacific day
+    more than half over, zero rows were issued on it, on every station. A
+    strict rule therefore selected nothing, at every hour, forever.
 
-    `runs` is the adapter's newest-first list, but the newest same-day run is
-    picked by issue time rather than by position so the result does not depend
-    on that ordering holding.
+    The owner relaxed it to the newest run available. That is safe only because
+    the issue date is drawn on the image and :func:`save` refuses to publish a
+    thumbnail where it is not -- the picture says which day it is from, so an
+    older run is shown as an older run rather than as the current one. Do not
+    weaken that guard to make this one easier.
+
+    Ordering is by the run's Pacific issue date and then by its raw timestamp,
+    not by list position: the adapter documents newest-first, but the choice
+    should not depend on that holding.
+
+    A run whose ``run_date`` cannot be read is never selected -- without a date
+    there is no label, and without a label ``save`` would refuse the whole
+    thumbnail. A run dated in the future is dropped for the same reason it
+    mattered in B8: a label reading tomorrow is worse than no label at all.
     """
     if not runs:
         return None
@@ -129,9 +148,15 @@ def select_current_day_run(runs, now: "datetime | None" = None) -> "dict | None"
         if not isinstance(run, dict):
             continue
         raw = run.get("run_date")
-        if pacific_issue_date(raw) != today:
+        issued = pacific_issue_date(raw)
+        if issued is None:
             continue
-        key = str(raw)
+        if issued > today:
+            logger.warning(
+                "NWRFC run_date %r is issued in the future (Pacific %s > %s); "
+                "not drawing it on a thumbnail", raw, issued, today)
+            continue
+        key = (issued, str(raw))
         if best is None or key > best_key:
             best, best_key = run, key
     return best

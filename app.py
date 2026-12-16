@@ -30,8 +30,8 @@ from usgs_dashboard.components.viz_manager import get_visualization_manager
 from usgs_dashboard.components.filter_panel import SimplifiedFilterPanel
 from usgs_dashboard.utils.station_url import station_path, parse_station_site_id, is_station_page
 from usgs_dashboard.utils.config import (
-    APP_TITLE, APP_DESCRIPTION, GAUGE_COLORS, 
-    TARGET_STATES, DEFAULT_ZOOM_LEVEL, SUBSET_CONFIG
+    APP_TITLE, APP_DESCRIPTION, GAUGE_COLORS,
+    TARGET_STATES, DEFAULT_ZOOM_LEVEL, SUBSET_CONFIG, ENSEMBLE_MODEL_NAME
 )
 
 # Initialize components
@@ -1069,14 +1069,14 @@ def product_a_badge(fig):
         # Explicit, not silent. An unexplained absence of a forecast line is
         # what let a 2026-09-11 forecast look current for three months.
         return html.Div(
-            "No Product A forecast available for this basin",
+            f"No {ENSEMBLE_MODEL_NAME} forecast available for this basin",
             className="text-muted",
             style={'fontSize': '0.9em', 'fontWeight': 'normal'},
         )
 
     stale = bool(state.get("stale"))
     age_days = state.get("age_days")
-    label = f"Product A — issued {issue_date}"
+    label = f"{ENSEMBLE_MODEL_NAME} — issued {issue_date}"
     if stale and isinstance(age_days, int):
         label += f" · {age_days} day{'s' if age_days != 1 else ''} old"
 
@@ -1117,6 +1117,62 @@ def product_a_badge(fig):
             style={'fontSize': '0.75em'},
         ))
     return html.Div(children, style={'fontWeight': 'normal'})
+
+
+def ensemble_model_caveat(variant_meta):
+    """Render the forecast service's own description of its quantiles.
+
+    The sidebar's description of this model carries one caveat that is not
+    optional: the five quantiles are a Vincent average over eight trained
+    checkpoints, so the fan is a quantile band and **not** a member spread.
+    Reading it as a member spread would turn a model-uncertainty band into a
+    weather-uncertainty one.
+
+    The read API documents itself -- ``quantile_basis`` and ``n_members_means``
+    are strings the service ships for exactly this purpose -- so they are
+    surfaced **verbatim** rather than paraphrased. A paraphrase in the UI is a
+    second copy of the truth, and the two drift the first time the service
+    changes its basis.
+
+    When the service says nothing, this says *that*, rather than substituting
+    wording of its own: a confidently wrong caveat is worse than an absent one,
+    and a service that cannot describe its quantiles is also not serving a fan
+    to caveat.
+    """
+    meta = variant_meta if isinstance(variant_meta, dict) else {}
+    basis = meta.get("quantile_basis")
+    members = meta.get("n_members_means")
+
+    lines = []
+    if basis:
+        lines.append(f"quantile_basis: {basis}")
+    if members:
+        lines.append(f"n_members: {members}")
+
+    if not lines:
+        return html.Small(
+            "The forecast service is not reporting its quantile basis right now.",
+            className="rail-hint d-block",
+        )
+
+    return html.Div(
+        [html.Small(line, className="rail-hint d-block") for line in lines],
+        title="Reported by the forecast service, verbatim",
+    )
+
+
+@app.callback(
+    Output('ensemble-model-caveat', 'children'),
+    Input('url', 'pathname'),
+)
+def update_ensemble_model_caveat(_pathname):
+    """Fill the rail's caveat from the service, once per page load.
+
+    Keyed on the URL rather than an interval because the variant metadata
+    changes when the model version changes, not every 30 seconds. The adapter
+    caches the registry response for an hour, so repeat page loads cost nothing.
+    """
+    return ensemble_model_caveat(data_manager.get_ensemble_variant_metadata())
 
 
 def apply_product_a_filter(gauges, product_a_site_ids):

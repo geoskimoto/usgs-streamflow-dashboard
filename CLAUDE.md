@@ -182,7 +182,7 @@ pytest -v -s tests/test_data_manager.py   # Specific file
 - **Stats cache:** `data/stats_cache/<site_id>_WY<year>.parquet` holds per-day-of-WY percentile bands + mean/median. Valid for the entire current water year; auto-rebuilds at Oct 1. Use `manage_cache.py rebuild_stats` to pre-warm. Never commit or rsync this directory — let it build on each environment independently.
 - **Plot cache holds the hydrograph only — never a forecast.** `data/plot_cache/` entries are valid until Oct 1, so anything baked into one keeps being served for months. `viz_manager.create_water_year_base()` builds what is cached (percentile bands, long-term mean/median, current-WY trace, real-time trace, month-day axis); `viz_manager.add_forecast_layers()` draws every forecast overlay — Product A, NWRFC, ResidCast, EA-LSTM, blended — plus the "Today" rule and the range buttons on **every** render, including on a cache hit. The range buttons belong there because `_add_range_controls` derives the Forecast window's y-range from the forecast traces. `plot_cache_manager` stamps `figure_content="historical_only"`; an entry without it was written before this split and is treated as a miss. A cached forecast is ARCHITECTURE.md §6.6 one layer up, and the NWRFC/ResidCast traces carry no issue date at all, so a stale one cannot even be recognised.
 
-- **A hover PNG may carry a forecast only if its issue date is drawn on the image.** The thumbnail is the one place the rule above is inverted: an image cannot be re-overlaid at render time, so its forecast *is* baked in by definition. `manage_cache._add_dated_nwrfc_forecast()` adds the trace and the issue-date label together, and `png_cache_manager.save()` **refuses to write** a figure holding a forecast trace (`meta["thumbnail_forecast"]`) whose recorded issue date is not in a visible annotation on the same figure. That guard, not caller discipline, is what makes a baked-in forecast safe — a PNG has no legend, no hover and no "Cached Nd ago" badge, so the image is the only surface its age can appear on. Exactly one NWRFC trace, selected by `png_cache_manager.select_current_day_run()`; every other source renders on click.
+- **A hover PNG may carry a forecast only if its issue date is drawn on the image.** The thumbnail is the one place the rule above is inverted: an image cannot be re-overlaid at render time, so its forecast *is* baked in by definition. `manage_cache._add_dated_nwrfc_forecast()` adds the trace and the issue-date label together, and `png_cache_manager.save()` **refuses to write** a figure holding a forecast trace (`meta["thumbnail_forecast"]`) whose recorded issue date is not in a visible annotation on the same figure. That guard, not caller discipline, is what makes a baked-in forecast safe — a PNG has no legend, no hover and no "Cached Nd ago" badge, so the image is the only surface its age can appear on. Exactly one NWRFC trace, the **newest available run** selected by `png_cache_manager.select_newest_run()`; every other source renders on click. B8 restricted that to the current Pacific day and B9 relaxed it, because DataOps' only NWRFC pull runs at 02:30 PST — hours before NWRFC issues that Pacific day's forecasts — so the strict rule selected nothing on every station at every hour. The relaxation is safe *only* because of the guard above: the picture states the day the drawn run came from.
 
 - **Forecast issue dates are Pacific, the stored timestamps are UTC.** `forecast_runs.run_date` is a UTC `timestamptz` and NWRFC's afternoon batch is issued 22:00–01:45 UTC, i.e. the *previous* Pacific day. Use `png_cache_manager.pacific_issue_date()`; slicing ten characters off the UTC string mislabels every afternoon run by a day. A bare `YYYY-MM-DD` is already a calendar date and is not converted.
 
@@ -261,9 +261,18 @@ model-blender is a separate internal service that picks, per lead day, which ups
 4. Reshapes the flat per-lead-day response (`{valid_date, lead_day, value_cfs, source, model_artifact}` rows) into the same `{run_date, model_label, model_key, source, data}` shape the other two adapters use, so `viz_manager` needs no special-casing. `run_date` is back-computed from the lowest-lead_day row (`valid_date - lead_day` days), since model-blender's response has no top-level as-of field. Always 0 or 1 entries.
 5. Results passed to `viz_manager._add_blended_overlay()` — dash-dot purple/magenta traces (`["#8E44AD","#A569BD",...]`), distinct from ResidCast's dashed teal/green/blue and precip-runoff's dotted amber/orange
 
-### Data flow on gauge selection — Product A ensemble (precip-runoff-cast read API)
+### Data flow on gauge selection — ECMWF-Mamba Ensemble (precip-runoff-cast read API)
 
-Product A is precip-runoff-cast's ensemble store: a 14-day, 512-basin quantile
+**Naming (task B9): the user-facing name is "ECMWF-Mamba Ensemble"; the internal
+vocabulary is unchanged.** `variant_key` is still `caravan_mamba_ens`, the routes
+are still `/api/v1/ensemble-forecasts/`, the database vocabulary is untouched,
+and internal identifiers (`product_a_badge`, `apply_product_a_filter`,
+`get_product_a_station_ids`, `fig.layout.meta['product_a']`, the
+`product-a-filter` id) deliberately keep theirs. The display name lives in one
+place, `usgs_dashboard.utils.config.ENSEMBLE_MODEL_NAME`, so a half-rename — a
+UI naming one thing two ways — cannot happen quietly.
+
+The product is precip-runoff-cast's ensemble store: a 14-day, 512-basin quantile
 forecast served from `/api/v1/ensemble-forecasts/` on port 8002. It **replaced**
 the EA-LSTM map layer (512 basins vs 37, and production had zero
 `ealstm_available: true`, so that toggle emptied the map). The EA-LSTM *plot*
@@ -279,7 +288,7 @@ overlay is unaffected.
    the server converts with that run's own `area_km2_used`, which is a per-run
    snapshot. Converting client-side against the current registry area would
    silently rewrite historical runs. No arithmetic on flow values here, ever.
-4. Returns `{run_date, model_label="Product A Ensemble", model_key, source, data}`
+4. Returns `{run_date, model_label="ECMWF-Mamba Ensemble", model_key, source, data}`
    with `q05 q25 q50 q75 q95` alongside `discharge_cfs` (which is `mean_cfs`,
    **not** `q50` — they are different series), plus the `run`, `freshness`,
    `quantile_basis` and `n_members_means` blocks verbatim.
@@ -293,7 +302,8 @@ overlay is unaffected.
 6. The overlay is called **unconditionally**, including with `[]`, and records its
    state on `fig.layout.meta['product_a']`. `app.product_a_badge()` reads that, so
    a figure served from `plot_cache_manager` cannot be badged fresher than the
-   traces it carries. No run → "No Product A forecast available for this basin",
+   traces it carries. No run → "No ECMWF-Mamba Ensemble forecast available for
+   this basin",
    stated rather than left blank. Since B7 the fan is redrawn on every render
    (`add_forecast_layers`), so the traces are today's and the badge follows them.
 

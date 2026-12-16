@@ -8,15 +8,16 @@ on 2026-12-20 — correctly dated, but genuinely stale. That is ARCHITECTURE.md
 screen resting on a user reading the issue date and the ``⏱ Cached Nd ago``
 badge and doing the arithmetic between them.
 
-It was never Product A-specific. The NWRFC and ResidCast traces in a cached
-figure were equally old and carried **no date at all**; Product A only made it
+It was never ensemble-specific. The NWRFC and ResidCast traces in a cached
+figure were equally old and carried **no date at all**; the ECMWF-Mamba
+Ensemble only made it
 visible by being the first overlay with a ``freshness`` block.
 
 Owner's ruling, which these tests pin:
 
 * the **historical hydrograph** is cached (it is stable and it is the expensive
   part);
-* **every forecast overlay** — Product A, NWRFC and ResidCast (and the EA-LSTM
+* **every forecast overlay** — ECMWF-Mamba, NWRFC and ResidCast (and the EA-LSTM
   and blended traces that share the figure) — is drawn fresh on each render.
 
 The central test is :func:`test_a_cache_hit_on_a_later_day_draws_todays_forecast`
@@ -44,7 +45,7 @@ SITE = "14187500"
 # Every legend name a forecast overlay can produce. A figure that carries none
 # of these carries no forecast.
 FORECAST_NAME_FRAGMENTS = (
-    "Product A",       # ensemble quantile fan
+    "ECMWF-Mamba Ensemble",   # ensemble quantile fan
     "NWRFC Forecast",  # NWRFC
     "Forecast (",      # older NWRFC runs
     "ResidCast",       # ResidCast variants
@@ -95,10 +96,10 @@ def _ensemble_frame(start: str, n: int = 14) -> pd.DataFrame:
 
 
 def _ensemble_run(issue_date: str):
-    """One Product A run, shaped exactly like EnsembleForecastAdapter output."""
+    """One ensemble run, shaped exactly like EnsembleForecastAdapter output."""
     return [{
         "run_date": issue_date,
-        "model_label": "Product A Ensemble",
+        "model_label": "ECMWF-Mamba Ensemble",
         "model_key": "caravan_mamba_ens",
         "source": "product_a",
         "data": _ensemble_frame(issue_date),
@@ -202,7 +203,7 @@ def test_a_cache_hit_on_a_later_day_draws_todays_forecast(cache_dir):
 
     Load-bearing assertions, in order of what they discriminate:
 
-    * ``_issue_date_on(served)`` — Product A's dated fan is the easy half;
+    * ``_issue_date_on(served)`` — the ensemble's dated fan is the easy half;
     * ``_levels(served, "NWRFC Forecast")`` — the hard half, and the reason the
       scope is all three sources: an NWRFC trace carries no date, so only its
       *values* can tell Monday's run from Friday's.
@@ -369,8 +370,8 @@ def test_a_cache_hit_does_not_duplicate_the_forecast_traces(cache_dir):
     served = _graph_figure(children)
     names = _forecast_traces(served)
     assert len(names) == len(set(names)), f"duplicated forecast traces: {names}"
-    # Exactly one Product A fan: 4 band edges + q50 + mean, two legend entries.
-    assert len([n for n in names if n.startswith("Product A")]) == 6
+    # Exactly one ensemble fan: 4 band edges + q50 + mean, two legend entries.
+    assert len([n for n in names if n.startswith("ECMWF-Mamba Ensemble")]) == 6
     assert len([n for n in names if "quantiles (" in n]) == 2
     # One NWRFC line and one ResidCast line, not two of each.
     assert len([n for n in names if "NWRFC Forecast" in n]) == 1
@@ -503,13 +504,13 @@ def test_the_forecast_window_is_scaled_to_the_forecast_now_on_screen():
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("key,fragment", [
-    ("ensemble_data", "Product A"),
+    ("ensemble_data", "ECMWF-Mamba Ensemble"),
     ("forecast_data", "NWRFC Forecast"),
     ("resid_cast_data", "ResidCast"),
 ])
 def test_every_source_is_drawn_by_the_render_time_half(key, fragment):
     """Scope is all three sources. Fixing one would leave the shared figure
-    self-inconsistent: a fresh Product A fan beside a five-day-old NWRFC line.
+    self-inconsistent: a fresh ensemble fan beside a five-day-old NWRFC line.
     """
     vm = VisualizationManager()
     base = vm.create_water_year_base(
@@ -526,7 +527,7 @@ def test_every_source_is_drawn_by_the_render_time_half(key, fragment):
 def test_the_absent_product_a_state_is_recorded_by_the_render_time_half():
     """``_add_ensemble_overlay`` is called unconditionally — "no forecast" is a
     positive fact on the figure, and it must be written at render time too, or a
-    cache hit for a basin Product A does not cover would badge nothing at all.
+    cache hit for a basin the ensemble does not cover would badge nothing at all.
     """
     vm = VisualizationManager()
     base = vm.create_water_year_base(

@@ -1069,6 +1069,25 @@ class USGSDataManager:
             logger.warning(f"Error getting Product A station IDs: {e}")
             return set()
 
+    def get_ensemble_variant_metadata(self) -> Dict:
+        """The forecast service's own description of the ensemble variant.
+
+        Carries ``quantile_basis`` and ``n_members_means`` -- strings the
+        service publishes so a client can state what the five quantiles are
+        without paraphrasing. The sidebar renders them verbatim; see
+        ``app.ensemble_model_caveat``.
+
+        ``{}`` when the adapter is absent or the service is unreachable, which
+        the caller must report as "not reporting" rather than fill in itself.
+        """
+        if self._ensemble_forecast is None:
+            return {}
+        try:
+            return self._ensemble_forecast.variant_metadata()
+        except Exception as e:
+            logger.warning(f"Error getting ensemble variant metadata: {e}")
+            return {}
+
     def get_ensemble_forecasts(
         self, site_id: str, display_unit: str = 'cfs', agency: str = 'USGS'
     ) -> List[Dict]:

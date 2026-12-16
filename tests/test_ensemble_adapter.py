@@ -116,7 +116,7 @@ def test_happy_path_returns_one_run_with_14_rows(monkeypatch, registry_basins, l
     run = result[0]
     assert run["model_key"] == "caravan_mamba_ens"
     assert run["source"] == "product_a"
-    assert run["model_label"] == "Product A Ensemble"
+    assert run["model_label"] == "ECMWF-Mamba Ensemble"
     assert run["run_date"] == "2026-12-15"
     assert isinstance(run["data"], pd.DataFrame)
     assert len(run["data"]) == 14

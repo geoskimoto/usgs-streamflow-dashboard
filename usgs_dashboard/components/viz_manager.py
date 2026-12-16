@@ -29,7 +29,8 @@ except ImportError:
     StreamflowData = None
     StreamflowVisualizer = None
 
-from ..utils.config import WATER_YEAR_START, DEFAULT_PERCENTILES, HIGHLIGHT_YEAR_COLORS, HIGHLIGHT_LINE_WIDTH
+from ..utils.config import (WATER_YEAR_START, DEFAULT_PERCENTILES, HIGHLIGHT_YEAR_COLORS,
+                            HIGHLIGHT_LINE_WIDTH, ENSEMBLE_MODEL_NAME)
 from ..utils.units import normalize_unit, unit_label, axis_title
 from ..utils.water_year_datetime import get_water_year_handler
 from ..utils.water_year_calculator import get_water_year, get_day_of_water_year, get_water_year_length
@@ -1705,33 +1706,33 @@ class VisualizationManager:
             #    observed percentile bands.
             fig.add_trace(go.Scatter(
                 x=x, y=fc_data["q95"], mode="lines", line=dict(color=_EDGE),
-                showlegend=False, name="Product A q95", hoverinfo="skip",
+                showlegend=False, name=f"{ENSEMBLE_MODEL_NAME} q95", hoverinfo="skip",
             ))
             fig.add_trace(go.Scatter(
                 x=x, y=fc_data["q05"], mode="lines", line=dict(color=_EDGE),
                 fill="tonexty", fillcolor=band_outer,
                 showlegend=True,
-                name=f"Product A quantiles (q05–q95){stamp}",
+                name=f"{ENSEMBLE_MODEL_NAME} quantiles (q05–q95){stamp}",
                 hoverinfo="skip",
             ))
 
             # ── Inner band: q25-q75 (darker)
             fig.add_trace(go.Scatter(
                 x=x, y=fc_data["q75"], mode="lines", line=dict(color=_EDGE),
-                showlegend=False, name="Product A q75", hoverinfo="skip",
+                showlegend=False, name=f"{ENSEMBLE_MODEL_NAME} q75", hoverinfo="skip",
             ))
             fig.add_trace(go.Scatter(
                 x=x, y=fc_data["q25"], mode="lines", line=dict(color=_EDGE),
                 fill="tonexty", fillcolor=band_inner,
                 showlegend=True,
-                name=f"Product A quantiles (q25–q75){stamp}",
+                name=f"{ENSEMBLE_MODEL_NAME} quantiles (q25–q75){stamp}",
                 hoverinfo="skip",
             ))
 
             # ── q50 (the Vincent-average median) and the mean, as two lines.
             #    They are genuinely different series -- the adapter pins
             #    discharge_cfs to mean_cfs, not to q50.
-            median_name = f"Product A median q50{stamp}"
+            median_name = f"{ENSEMBLE_MODEL_NAME} median q50{stamp}"
             fig.add_trace(go.Scatter(
                 x=x, y=fc_data["q50"], mode="lines", name=median_name,
                 showlegend=True,
@@ -1743,7 +1744,7 @@ class VisualizationManager:
                     "q50: %{y:,.0f} cfs<extra></extra>"
                 ),
             ))
-            mean_name = f"Product A mean{stamp}"
+            mean_name = f"{ENSEMBLE_MODEL_NAME} mean{stamp}"
             fig.add_trace(go.Scatter(
                 x=x, y=fc_data[mean_col], mode="lines", name=mean_name,
                 showlegend=True,
