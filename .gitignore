@@ -167,3 +167,6 @@ data/basemaps/wbdhu*.geojson
 # Backup files
 *.bak
 *.backup
+
+# Agent-staged deletions - reviewed by hand, never auto-removed
+delete_me/

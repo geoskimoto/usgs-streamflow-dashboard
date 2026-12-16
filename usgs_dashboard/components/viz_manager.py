@@ -113,7 +113,6 @@ class VisualizationManager:
                              data_manager=None,
                              forecast_data: pd.DataFrame = None,
                              resid_cast_data: list = None,
-                             precip_runoff_data: list = None,
                              blended_data: list = None,
                              ensemble_data: list = None,
                              history_mode: str = "all", unit: str = 'cfs') -> go.Figure:
@@ -184,10 +183,6 @@ class VisualizationManager:
         # Add ResidCast ML forecast overlay
         if plot_type == 'water_year' and resid_cast_data:
             fig = self._add_resid_cast_overlay(fig, resid_cast_data)
-
-        # Add precip-runoff EA-LSTM forecast overlay
-        if plot_type == 'water_year' and precip_runoff_data:
-            fig = self._add_precip_overlay(fig, precip_runoff_data)
 
         # Add model-blender blended forecast overlay
         if plot_type == 'water_year' and blended_data:
@@ -449,7 +444,6 @@ class VisualizationManager:
         statistics: pd.DataFrame,
         forecast_data=None,
         resid_cast_data: list = None,
-        precip_runoff_data: list = None,
         blended_data: list = None,
         ensemble_data: list = None,
         data_manager=None,
@@ -488,7 +482,6 @@ class VisualizationManager:
             fig,
             forecast_data=forecast_data,
             resid_cast_data=resid_cast_data,
-            precip_runoff_data=precip_runoff_data,
             blended_data=blended_data,
             ensemble_data=ensemble_data,
             unit=unit,
@@ -692,7 +685,6 @@ class VisualizationManager:
         fig: go.Figure,
         forecast_data=None,
         resid_cast_data: list = None,
-        precip_runoff_data: list = None,
         blended_data: list = None,
         ensemble_data: list = None,
         unit: str = 'cfs',
@@ -748,8 +740,6 @@ class VisualizationManager:
             fig = self._add_forecast_overlay(fig, forecast_data, unit=unit)
         if resid_cast_data:
             fig = self._add_resid_cast_overlay(fig, resid_cast_data, unit=unit)
-        if precip_runoff_data:
-            fig = self._add_precip_overlay(fig, precip_runoff_data, unit=unit)
         if blended_data:
             fig = self._add_blended_overlay(fig, blended_data, unit=unit)
         # Unconditional -- the absent state is load-bearing. See
@@ -1351,106 +1341,17 @@ class VisualizationManager:
 
         return fig
 
-    @unit_labelled(False)
-    def _add_precip_overlay(self, fig: go.Figure, precip_runoff_data: list, unit: str = 'cfs') -> go.Figure:
-        """Add EA-LSTM precip-runoff forecast traces to a water year plot.
-
-        Uses amber/orange palette to distinguish from ResidCast teal/green/blue family.
-        Multiple runs shown newest-visible / older-legendonly, with dot-dash lines
-        to distinguish from ResidCast dashed traces.
-
-        Parameters
-        ----------
-        fig : go.Figure
-        precip_runoff_data : list
-            List of dicts from PrecipRunoffAdapter.get_forecasts():
-            run_date, model_label, model_key, source, data (DataFrame).
-        """
-        if not precip_runoff_data:
-            return fig
-
-        _PRECIP_COLORS = ["#E67E22", "#F0A500", "#F5C842", "#F7D98B", "#FBF3D0"]
-        run_index = 0
-
-        try:
-            for entry in precip_runoff_data:
-                fc_df = entry.get("data")
-                if fc_df is None or fc_df.empty:
-                    continue
-                if "datetime" not in fc_df.columns:
-                    continue
-
-                fc_data = fc_df.copy()
-                fc_data["datetime"] = pd.to_datetime(fc_data["datetime"], errors="coerce")
-                fc_data = fc_data.dropna(subset=["datetime"])
-                if fc_data.empty:
-                    continue
-
-                if fc_data["datetime"].dt.tz is not None:
-                    fc_data["datetime"] = fc_data["datetime"].dt.tz_localize(None)
-
-                def _fractional_day_of_wy(d):
-                    if d.month >= WATER_YEAR_START:
-                        wy_start = pd.Timestamp(d.year, WATER_YEAR_START, 1)
-                    else:
-                        wy_start = pd.Timestamp(d.year - 1, WATER_YEAR_START, 1)
-                    return (d - wy_start).total_seconds() / 86400.0 + 1.0
-
-                fc_data["day_of_wy"] = fc_data["datetime"].map(_fractional_day_of_wy)
-
-                discharge_col = next(
-                    (c for c in fc_data.columns
-                     if any(t in c.lower() for t in ["discharge", "flow", "cfs"])),
-                    None,
-                )
-                if discharge_col is None:
-                    continue
-
-                fc_data = fc_data.sort_values("day_of_wy")
-                fc_data["hover_date"] = fc_data["datetime"].dt.strftime("%b %-d")
-
-                run_date = entry.get("run_date", "")
-                color = _PRECIP_COLORS[min(run_index, len(_PRECIP_COLORS) - 1)]
-                line_width = 2.5 if run_index == 0 else 1.5
-                visible = True if run_index == 0 else "legendonly"
-
-                try:
-                    from datetime import datetime as _dt
-                    run_dt = _dt.fromisoformat(run_date)
-                    date_label = run_dt.strftime("%b %-d")
-                except (ValueError, AttributeError):
-                    date_label = run_date[:10] if run_date else f"Run {run_index + 1}"
-
-                name = f"EA-LSTM \u2013 {date_label}"
-                run_index += 1
-
-                fig.add_trace(go.Scatter(
-                    x=fc_data["day_of_wy"],
-                    y=fc_data[discharge_col],
-                    mode="lines",
-                    name=name,
-                    line=dict(color=color, width=line_width, dash="dot"),
-                    visible=visible,
-                    customdata=fc_data["hover_date"],
-                    hovertemplate=(
-                        f"<b>{name}</b><br>"
-                        "%{customdata}<br>"
-                        "Discharge: %{y:,.0f} cfs<extra></extra>"
-                    ),
-                ))
-
-        except Exception as exc:
-            logger.warning("Error adding EA-LSTM precip overlay: %s", exc)
-
-        return fig
 
     @unit_labelled(False)
     def _add_blended_overlay(self, fig: go.Figure, blended_data: list, unit: str = 'cfs') -> go.Figure:
         """Add model-blender blended forecast traces to a water year plot.
 
         Uses a purple/magenta palette to distinguish from ResidCast's
-        teal/green/blue family and precip-runoff's amber/orange family.
-        Structurally identical to _add_precip_overlay -- see that method
+        teal/green/blue family. (The amber/orange family it also used to be
+        read against belonged to the EA-LSTM precip-runoff overlay, retired
+        2026-12-09 -- those colours are free again.)
+
+        Structurally identical to _add_resid_cast_overlay -- see that method
         for the day-of-water-year conversion and hover-formatting details.
 
         Parameters

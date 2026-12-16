@@ -79,7 +79,7 @@ def _build_fast(vm, unit):
 def _build_fast_with_overlays(vm, unit):
     return vm.create_fast_water_year_plot(
         "SITE", _current(), _stats(),
-        resid_cast_data=_fc_list("R"), precip_runoff_data=_fc_list("E"),
+        resid_cast_data=_fc_list("R"),
         blended_data=_fc_list("B"), unit=unit)
 
 
@@ -202,7 +202,6 @@ def test_cms_figure_values_are_not_rescaled_by_builder():
 @pytest.mark.parametrize("unit", ["cfs", "cms"])
 @pytest.mark.parametrize("method,arg", [
     ("_add_resid_cast_overlay", "resid"),
-    ("_add_precip_overlay", "precip"),
     ("_add_blended_overlay", "blended"),
 ])
 def test_overlay_hovers_use_requested_unit(method, arg, unit):

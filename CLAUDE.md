@@ -217,9 +217,13 @@ Current coverage: **239 stations total** (all NWRFC stations visible in dashboar
 |---|---|---|---|
 | 13 original quality stations | 13 | some | `xgboost/raw`, `muthre/standalone`, `lstm/raw/general`, `xgboost/raw/general` |
 | 47 expanded stations | 47 | some | `muthre/standalone`, `lstm/raw/general`, `xgboost/raw/general` |
-| CAMELS-overlap PNW basins | 37 | **true** | EA-LSTM precip-runoff forecasts available |
+| CAMELS-overlap PNW basins | 37 | **false since 2026-12-16** | EA-LSTM retired — see below |
 
-The `ealstm_available` flag is set manually for the 37 CAMELS-overlap stations that have trained EA-LSTM artifacts and CAMELS forcing data in StreamflowOps.
+`ealstm_available` is now `false` for **every** station and must stay that way;
+the EA-LSTM product it gated was decommissioned on 2026-12-09 and its endpoint
+answers 410. The flag itself is retained only because
+`resid_cast/blended_forecast_adapter.py` still reads it — see the warning under
+the blended-forecast data flow.
 
 ### Data flow on gauge selection — residual correction
 
@@ -228,13 +232,29 @@ The `ealstm_available` flag is set manually for the 37 CAMELS-overlap stations t
 3. Client hits `GET /api/v1/stations/{nwrfc_id}/forecasts/?limit=5` on the resid-cast FastAPI service (port 8001)
 4. Results passed to `viz_manager._add_resid_cast_overlay()` — dashed traces, color-coded by model
 
-### Data flow on gauge selection — EA-LSTM precip-runoff
+### ~~Data flow on gauge selection — EA-LSTM precip-runoff~~ (RETIRED 2026-12-16)
 
-1. `app.py` callback → `_precip_adapter.get_forecasts(usgs_station_id, num_runs=5)` (module-level singleton)
-2. `PrecipRunoffAdapter` (`resid_cast/precip_runoff_adapter.py`) checks `ealstm_available` flag; returns `[]` if false or no `RESID_CAST_API_URL`
-3. Calls `GET {RESID_CAST_API_URL}/api/v1/precip-forecasts/{nwrfc_id}/?limit=5` with Bearer token
-4. Returns list of `{run_date, model_label="EA-LSTM", model_key="ealstm/precip_runoff", source="precip_runoff", data: DataFrame}`
-5. Results passed to `viz_manager._add_precip_overlay()` — dotted amber traces (`["#E67E22","#F0A500",...]`); newest run visible, rest hidden
+**Removed, not disabled.** `resid_cast/precip_runoff_adapter.py`,
+`viz_manager._add_precip_overlay()`, the `app.py` callback call and the
+`precip_runoff_data` parameter chain are all gone; the adapter and its three
+test modules are staged in `delete_me/`.
+
+The EA-LSTM product was decommissioned 2026-12-09 (ARCHITECTURE.md §6.4). Both
+of its live code paths skipped the target denormalisation its own evaluation
+module documents, so it wrote *normalised* model output into a column labelled
+cfs: **100,504 of 106,218 stored predictions are negative**, minimum
+−2280.59 cfs, and no run has succeeded since 2026-09-11.
+`precip-runoff-cast` now answers **410 Gone** on the route this read.
+
+Two notes for anyone reading history here:
+
+* Production rendered nothing (zero `ealstm_available: true`), but **dev had 37
+  stations still flagged and was drawing the negative traces**, because
+  `config/resid_cast_stations.json` is excluded from `deploy.sh`. All 37 are
+  now `false` in this repo. `tests/test_ealstm_overlay_retired.py` asserts the
+  count stays zero.
+* The amber/orange palette (`["#E67E22","#F0A500",...]`) is free again.
+  ResidCast keeps teal/green/blue and the blend keeps purple/magenta.
 
 ### Environment variables
 
@@ -256,7 +276,25 @@ The `ealstm_available` flag is set manually for the 37 CAMELS-overlap stations t
 model-blender is a separate internal service that picks, per lead day, which upstream forecast (StreamflowOps NWRFC baseline for lead days 0-7, precip-runoff-cast EA-LSTM for lead days 8-13) to trust, and serves the result as one continuous forecast — see `/home/geoskimoto/projects/model-blender/DESIGN.md` for the full design.
 
 1. `app.py` callback → `data_manager.get_blended_forecasts(site_id, num_runs=5)` (routed through `data_manager`, unlike `PrecipRunoffAdapter`'s module-level singleton, per this package's "single entry point for callbacks" rule)
-2. `BlendedForecastAdapter` (`resid_cast/blended_forecast_adapter.py`) checks the same `ealstm_available` flag `PrecipRunoffAdapter` uses (model-blender's longer-lead-day coverage shares the same 37-station binding constraint); returns `[]` if false or no `BLENDED_FORECAST_API_URL`
+2. `BlendedForecastAdapter` (`resid_cast/blended_forecast_adapter.py`) checks the `ealstm_available` flag; returns `[]` if false or no `BLENDED_FORECAST_API_URL`
+
+   > ⚠️ **This adapter is currently inert, and the flag is why.** It shares
+   > `ealstm_available` with the retired EA-LSTM adapter — the flag originally
+   > meant "one of the 37 CAMELS basins", which was model-blender's binding
+   > constraint for lead days 8–13 too. All 37 flags are now `false`, so
+   > `station_usgs_ids()` returns an empty set and `get_forecasts()` returns
+   > `[]` for every station. **Production has been in this state since
+   > 2026-12-09**; as of 2026-12-16 dev matches it.
+   >
+   > Re-flagging stations to switch the blend back on would also be read by
+   > nothing else — the EA-LSTM adapter that shared the flag is gone — but
+   > giving the blend its own flag is the right fix, so that "the blend is on"
+   > and "EA-LSTM was once available here" stop being the same bit. Not done
+   > here: it changes blend behaviour, which is outside an EA-LSTM retirement.
+   > Note that model-blender itself now *rejects* precip-runoff-cast runs
+   > (negative + stale guards, and 410 once the route retires), so the blend
+   > would serve NWRFC-only lead days until a replacement long-lead source
+   > lands.
 3. Calls `GET {BLENDED_FORECAST_API_URL}/api/v1/blended-forecasts/{nwrfc_id}/` with Bearer token — no `limit`/pagination param; the endpoint always returns the single current blend, not historical runs
 4. Reshapes the flat per-lead-day response (`{valid_date, lead_day, value_cfs, source, model_artifact}` rows) into the same `{run_date, model_label, model_key, source, data}` shape the other two adapters use, so `viz_manager` needs no special-casing. `run_date` is back-computed from the lowest-lead_day row (`valid_date - lead_day` days), since model-blender's response has no top-level as-of field. Always 0 or 1 entries.
 5. Results passed to `viz_manager._add_blended_overlay()` — dash-dot purple/magenta traces (`["#8E44AD","#A569BD",...]`), distinct from ResidCast's dashed teal/green/blue and precip-runoff's dotted amber/orange
@@ -326,7 +364,10 @@ not `convert_forecast_runs()` — the latter selects columns by name
 
 1. Run `python scripts/build_dashboard_config.py` in the resid-cast repo
 2. Commit the updated `config/resid_cast_stations.json` to the dashboard repo
-3. If new stations have EA-LSTM coverage, manually set `ealstm_available: true` in the JSON
+3. **Do not set `ealstm_available: true`.** The EA-LSTM product is retired and
+   the flag must stay `false` everywhere; `tests/test_ealstm_overlay_retired.py`
+   fails if any station is flagged. (`build_dashboard_config.py` regenerates
+   this file — check its output for resurrected flags before committing.)
 4. Deploy the dashboard (rsync or manual copy)
 5. No code changes required — the adapters discover stations from the JSON config at startup
 
