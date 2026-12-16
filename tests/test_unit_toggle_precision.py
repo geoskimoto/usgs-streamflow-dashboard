@@ -138,7 +138,7 @@ BUILDERS = {
     "fast_water_year": lambda vm, u: vm.create_fast_water_year_plot("SITE", _current(), _stats(), unit=u),
     "fast_water_year_overlays": lambda vm, u: vm.create_fast_water_year_plot(
         "SITE", _current(), _stats(), resid_cast_data=_fc_list("R"),
-        precip_runoff_data=_fc_list("E"), blended_data=_fc_list("B"), unit=u),
+        blended_data=_fc_list("B"), unit=u),
     "streamflow_all": lambda vm, u: vm.create_streamflow_plot("SITE", _daily(), history_mode="all", unit=u),
     "streamflow_30yr": lambda vm, u: vm.create_streamflow_plot("SITE", _daily(), history_mode="30yr", unit=u),
     "fallback": lambda vm, u: vm._create_fallback_plot("SITE", _daily(), "water_year", [], unit=u),
@@ -148,7 +148,6 @@ BUILDERS = {
     "gauge_comparison": lambda vm, u: vm.create_gauge_comparison_plot({"A": _daily(), "B": _daily()}, unit=u),
     "flow_duration_curve": lambda vm, u: vm.create_flow_duration_curve("SITE", _daily(), unit=u),
     "overlay_resid": lambda vm, u: vm._add_resid_cast_overlay(go.Figure(), _fc_list(), unit=u),
-    "overlay_precip": lambda vm, u: vm._add_precip_overlay(go.Figure(), _fc_list(), unit=u),
     "overlay_blended": lambda vm, u: vm._add_blended_overlay(go.Figure(), _fc_list(), unit=u),
     "overlay_nwrfc": lambda vm, u: vm._add_forecast_overlay(go.Figure(), _fc_list(), unit=u),
     "overlay_realtime": lambda vm, u: vm._add_realtime_overlay(

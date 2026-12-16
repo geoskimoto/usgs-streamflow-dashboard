@@ -17,8 +17,11 @@ Owner's ruling, which these tests pin:
 
 * the **historical hydrograph** is cached (it is stable and it is the expensive
   part);
-* **every forecast overlay** — ECMWF-Mamba, NWRFC and ResidCast (and the EA-LSTM
-  and blended traces that share the figure) — is drawn fresh on each render.
+* **every forecast overlay** — ECMWF-Mamba, NWRFC and ResidCast (and the
+  blended trace that shares the figure) — is drawn fresh on each render.
+
+(The EA-LSTM trace was a fourth until 2026-12-16, when that product was
+retired and its overlay removed.)
 
 The central test is :func:`test_a_cache_hit_on_a_later_day_draws_todays_forecast`
 — a figure served from cache must show the *current* forecast, not the one baked
@@ -52,7 +55,6 @@ FORECAST_NAME_FRAGMENTS = (
     "MuTHRE",
     "XGBoost",
     "LSTM",
-    "EA-LSTM",
     "Blended",
 )
 
@@ -149,7 +151,6 @@ def _forecast_kwargs(issue_date: str, level: float) -> dict:
     return dict(
         forecast_data=_nwrfc_run(issue_date, level),
         resid_cast_data=_resid_run(issue_date, level + 1.0),
-        precip_runoff_data=None,
         blended_data=None,
         ensemble_data=_ensemble_run(issue_date),
     )
@@ -269,10 +270,7 @@ def _mock_data_manager(issue_date: str, level: float):
 def _run_callback(issue_date: str, level: float):
     """Invoke the real plot callback the way the dashboard does."""
     dm = _mock_data_manager(issue_date, level)
-    precip = MagicMock()
-    precip.get_forecasts.return_value = None
     with patch.object(app_module, "data_manager", dm), \
-         patch.object(app_module, "_precip_adapter", precip), \
          patch.object(app_module, "callback_context") as ctx:
         ctx.triggered = []
         ctx.triggered_id = None
@@ -581,10 +579,7 @@ def test_the_historical_series_is_still_cached_not_recomputed(cache_dir):
     _run_callback("2026-12-14", 1000.0)
 
     dm = _mock_data_manager("2026-12-18", 2000.0)
-    precip = MagicMock()
-    precip.get_forecasts.return_value = None
     with patch.object(app_module, "data_manager", dm), \
-         patch.object(app_module, "_precip_adapter", precip), \
          patch.object(app_module, "callback_context") as ctx:
         ctx.triggered = []
         ctx.triggered_id = None

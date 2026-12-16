@@ -39,9 +39,7 @@ data_manager = get_data_manager()
 map_component = get_map_component()
 viz_manager = get_visualization_manager()
 filter_panel = SimplifiedFilterPanel()
-from resid_cast.precip_runoff_adapter import PrecipRunoffAdapter
 from usgs_dashboard.utils import plot_theme
-_precip_adapter = PrecipRunoffAdapter()
 
 # Start percentile background refresh thread (fetches from StreamflowOps every 30 min)
 data_manager.start_percentile_background_refresh(interval_seconds=1800)
@@ -1775,8 +1773,6 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
     except Exception as e:
         logger.warning(f"Forecast fetch failed for {selected_gauge}: {e}")
     resid_cast_data = data_manager.get_resid_cast_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
-    precip_runoff_data = data_manager.convert_forecast_runs(
-        _precip_adapter.get_forecasts(selected_gauge, num_runs=5), flow_unit)
     blended_data = data_manager.get_blended_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
     ensemble_data = data_manager.get_ensemble_forecasts(selected_gauge, display_unit=flow_unit)
 
@@ -1797,7 +1793,6 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
             data_manager=data_manager,
             forecast_data=forecast_data,
             resid_cast_data=resid_cast_data,
-            precip_runoff_data=precip_runoff_data,
             blended_data=blended_data,
             ensemble_data=ensemble_data,
             history_mode=history_mode,
@@ -1827,7 +1822,6 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     wy_fig,
                     forecast_data=forecast_data,
                     resid_cast_data=resid_cast_data,
-                    precip_runoff_data=precip_runoff_data,
                     blended_data=blended_data,
                     ensemble_data=ensemble_data,
                     unit=flow_unit,
@@ -1853,7 +1847,6 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     data_manager=data_manager,
                     forecast_data=forecast_data,
                     resid_cast_data=resid_cast_data,
-                    precip_runoff_data=precip_runoff_data,
                     blended_data=blended_data,
                     ensemble_data=ensemble_data,
                     history_mode='all',
@@ -1879,7 +1872,6 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     wy_fig,
                     forecast_data=forecast_data,
                     resid_cast_data=resid_cast_data,
-                    precip_runoff_data=precip_runoff_data,
                     blended_data=blended_data,
                     ensemble_data=ensemble_data,
                     unit=flow_unit,
