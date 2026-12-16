@@ -13,10 +13,13 @@ block, so the only place staleness can be shown is **inside the picture**.
 
 Two mechanisms, pinned here:
 
-1. ``png_cache_manager.select_current_day_run`` draws a run only if it was
-   issued on the current **Pacific** calendar day. The timestamps are UTC
+1. ``png_cache_manager.select_newest_run`` draws the newest run whose issue
+   date can be read, in **Pacific** terms. The timestamps are UTC
    (``forecast_runs.run_date`` is a ``timestamptz``), so the day boundary is a
-   conversion, not a string slice.
+   conversion, not a string slice. B8 restricted this to the current Pacific
+   day; B9 relaxed it to the newest available run after measuring that the
+   strict rule can never match — the only upstream NWRFC pull runs at 02:30
+   PST, hours before NWRFC issues that Pacific day's forecasts.
 2. ``png_cache_manager.save`` **refuses to publish** a figure carrying a
    forecast trace whose issue date is not displayed on it. That is the central
    guard: the defect B7 removed is a forecast on screen with nothing saying how
@@ -43,7 +46,7 @@ SITE = "14187500"
 # Legend names every *other* forecast source can produce. The thumbnail must
 # carry none of them — the rest of the stack renders on click (B7).
 OTHER_SOURCE_FRAGMENTS = (
-    "Product A", "ResidCast", "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
+    "ECMWF-Mamba", "ResidCast", "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
 )
 
 
@@ -291,24 +294,38 @@ def test_an_unparseable_run_date_yields_no_issue_date(caplog):
     assert png_cache_manager.pacific_issue_date(None) is None
 
 
-def test_only_the_current_pacific_days_run_is_selected():
+def test_the_newest_run_is_selected_whatever_day_it_came_from():
+    """Today's wins when there is one; yesterday's is taken when there is not."""
     now = datetime(2026, 12, 15, 10, 0, tzinfo=png_cache_manager.PACIFIC_TZ)
     todays = {"run_date": "2026-12-15T16:12:00+00:00", "data": pd.DataFrame()}
     yesterdays = {"run_date": "2026-12-14T16:12:00+00:00", "data": pd.DataFrame()}
-    assert png_cache_manager.select_current_day_run([todays, yesterdays], now=now) is todays
-    assert png_cache_manager.select_current_day_run([yesterdays], now=now) is None
-    assert png_cache_manager.select_current_day_run(None, now=now) is None
-    assert png_cache_manager.select_current_day_run([], now=now) is None
+    assert png_cache_manager.select_newest_run([todays, yesterdays], now=now) is todays
+    assert png_cache_manager.select_newest_run([yesterdays], now=now) is yesterdays
+    assert png_cache_manager.select_newest_run(None, now=now) is None
+    assert png_cache_manager.select_newest_run([], now=now) is None
 
 
-def test_the_newest_run_of_the_current_pacific_day_wins():
+def test_a_run_dated_in_the_future_is_never_drawn():
+    """A label reading tomorrow is worse than no label -- B8's survivor 1, inverted.
+
+    ``now`` survives the relaxation for exactly this: clock skew or a bad
+    ``run_date`` must not put a future date on a thumbnail.
+    """
+    now = datetime(2026, 12, 15, 10, 0, tzinfo=png_cache_manager.PACIFIC_TZ)
+    tomorrows = {"run_date": "2026-12-16T16:12:00+00:00", "data": pd.DataFrame()}
+    todays = {"run_date": "2026-12-15T16:12:00+00:00", "data": pd.DataFrame()}
+    assert png_cache_manager.select_newest_run([tomorrows, todays], now=now) is todays
+    assert png_cache_manager.select_newest_run([tomorrows], now=now) is None
+
+
+def test_the_newest_run_of_a_pacific_day_wins():
     """NWRFC publishes two batches a Pacific day; the later one supersedes."""
-    now = datetime(2026, 12, 15, 16, 0, tzinfo=png_cache_manager.PACIFIC_TZ)
+    now = datetime(2026, 12, 16, 16, 0, tzinfo=png_cache_manager.PACIFIC_TZ)
     afternoon = {"run_date": "2026-12-15T22:46:00+00:00", "data": pd.DataFrame()}
     morning = {"run_date": "2026-12-15T16:12:00+00:00", "data": pd.DataFrame()}
     # Adapter contract is newest-first; assert the newest is taken either way.
-    assert png_cache_manager.select_current_day_run([afternoon, morning], now=now) is afternoon
-    assert png_cache_manager.select_current_day_run([morning, afternoon], now=now) is afternoon
+    assert png_cache_manager.select_newest_run([afternoon, morning], now=now) is afternoon
+    assert png_cache_manager.select_newest_run([morning, afternoon], now=now) is afternoon
 
 
 # ---------------------------------------------------------------------------
@@ -333,22 +350,38 @@ def test_the_rebuilt_thumbnail_shows_todays_forecast_and_its_issue_date(
         f"the issue date must be drawn on the image; annotations: {_annotation_texts(fig)}"
 
 
-def test_a_forecast_issued_on_an_earlier_pacific_day_is_not_drawn(
+def test_an_earlier_pacific_days_run_is_drawn_and_dated_as_that_day(
         cache_dirs, monkeypatch):
-    """Yesterday's run is not "the current day's forecast" — show nothing.
+    """B9's relaxation, and the only reason it is honest.
 
-    The failure mode this forbids is the one ARCHITECTURE.md §6.6 shipped: an
-    old run presented as the current one. Dropping it is the safe direction,
-    and the station simply keeps the hydrograph it had before B8.
+    B8 dropped yesterday's run on the grounds that it is not "the current day's
+    forecast". That was then measured to drop *every* run, on every station, at
+    every hour: DataOps' only NWRFC pull runs at 02:30 PST, hours before NWRFC
+    issues that Pacific day's forecasts, so nothing issued on the current
+    Pacific day is ever in the table. The owner relaxed the rule to the newest
+    available run.
+
+    What keeps that out of ARCHITECTURE.md §6.6 territory is the label: the
+    image states the day the drawn run came from, so an older run reads as an
+    older run. Asserted here against *yesterday's* date specifically, not just
+    "some date" — a constant or the server's clock would satisfy the weaker
+    form.
     """
     vm = VisualizationManager()
     _cache_a_base(vm)
 
     out = _published(monkeypatch, _dm([_run_issued_pacific(-1, 1500.0)]))
 
-    assert out["status"] == "rebuilt", "the hydrograph is still published"
-    assert _forecast_traces(out["figure"]) == []
-    assert not any("issued" in t for t in _annotation_texts(out["figure"]))
+    assert out["status"] == "rebuilt"
+    assert _forecast_traces(out["figure"]) == ["NWRFC Forecast"]
+    assert 1500.0 in _levels(out["figure"], "NWRFC Forecast")
+
+    yesterday = (_pacific_now() - timedelta(days=1)).date().isoformat()
+    texts = _annotation_texts(out["figure"])
+    assert any(yesterday in t for t in texts), (yesterday, texts)
+    assert not any(_pacific_now().date().isoformat() in t for t in texts), texts
+    # The publish guard agrees: the label matches what the trace records.
+    assert png_cache_manager.undated_forecast_traces(out["figure"]) == []
 
 
 def test_no_nwrfc_forecast_leaves_the_hydrograph_alone(cache_dirs, monkeypatch):
@@ -382,7 +415,7 @@ def test_exactly_one_forecast_trace_is_drawn_out_of_five_runs(cache_dirs, monkey
 
 
 def test_the_thumbnail_carries_no_other_forecast_source(cache_dirs, monkeypatch):
-    """Product A, ResidCast and the rest render on click, not in the image."""
+    """The ensemble, ResidCast and the rest render on click, not in the image."""
     vm = VisualizationManager()
     _cache_a_base(vm)
     dm = _dm([_run_issued_pacific(0, 1500.0)])
@@ -454,7 +487,7 @@ def test_the_label_states_the_runs_issue_date_not_the_servers_date(
     vm = VisualizationManager()
     _cache_a_base(vm)
     old = _run_issued_pacific(-9, 1500.0)
-    monkeypatch.setattr(png_cache_manager, "select_current_day_run",
+    monkeypatch.setattr(png_cache_manager, "select_newest_run",
                         lambda runs, now=None: old)
 
     out = _published(monkeypatch, _dm([old]))
@@ -570,3 +603,53 @@ def test_the_interactive_figure_still_draws_every_source_at_render_time():
     assert "ResidCast" in names
     assert _forecast_traces(fig) == [], \
         "the thumbnail marker must stay out of the interactive figure"
+
+
+def test_a_run_whose_date_cannot_be_read_is_never_selected():
+    """No issue date means no label, and no label means the guard refuses it.
+
+    Dropping it here keeps the failure at selection time rather than at publish
+    time, where it would leave the previous PNG in place and exit non-zero.
+    """
+    now = datetime(2026, 12, 15, 13, 0, tzinfo=png_cache_manager.PACIFIC_TZ)
+    good = {"run_date": "2026-12-14T16:12:00+00:00", "data": pd.DataFrame()}
+    assert png_cache_manager.select_newest_run(
+        [{"run_date": "unknown"}, {"run_date": None}, good], now=now) is good
+    assert png_cache_manager.select_newest_run([{"run_date": "unknown"}], now=now) is None
+    assert png_cache_manager.select_newest_run([], now=now) is None
+    assert png_cache_manager.select_newest_run(None, now=now) is None
+
+
+def test_an_older_run_still_cannot_be_published_undated(tmp_path, monkeypatch, caplog):
+    """The guard the relaxation leans on, re-pinned against its new normal case.
+
+    Before B9 every forecast a thumbnail could carry was issued today. Now the
+    ordinary case is a run one or two Pacific days old — exactly the case where
+    an undated image is most misleading — so the refusal is asserted with one.
+    """
+    import logging
+    monkeypatch.setattr(png_cache_manager, "PNG_CACHE_DIR", str(tmp_path / "pngs"))
+
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=[1, 2], y=[10.0, 11.0], mode="lines", name="NWRFC Forecast",
+        meta={png_cache_manager.FORECAST_META_KEY: {
+            "issue_date": "2026-12-13", "source": "NWRFC"}},
+    ))
+
+    with caplog.at_level(logging.ERROR,
+                         logger="usgs_dashboard.data.png_cache_manager"):
+        assert png_cache_manager.save("14187500", fig) is False
+    assert png_cache_manager.undated_forecast_traces(fig) == ["NWRFC Forecast"]
+    messages = [r.getMessage() for r in caplog.records]
+    # The specific refusal, carrying the date — not the generic write failure,
+    # which ``save``'s ``except Exception`` would also produce (B3's survivor).
+    assert any("not displayed" in m and "2026-12-13" in m for m in messages), messages
+    assert not any("PNG cache write failed" in m for m in messages), messages
+    assert list((tmp_path / "pngs").glob("*.png")) == []
+
+    # ...and accepts it once the date is on the picture.
+    fig.add_annotation(text="NWRFC forecast issued 2026-12-13 PST",
+                       xref="paper", yref="paper", x=0.02, y=0.98,
+                       showarrow=False)
+    assert png_cache_manager.undated_forecast_traces(fig) == []

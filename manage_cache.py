@@ -493,7 +493,7 @@ def _find_y_max_in_window(fig, x_min: int, x_max: int) -> float:
 
 
 def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
-    """Draw the current Pacific day's NWRFC forecast on `fig`, with its issue date.
+    """Draw the newest available NWRFC forecast on `fig`, with its issue date.
 
     Returns True if a forecast was drawn. The trace and the issue-date label are
     added **together**: a thumbnail cannot be re-overlaid at render time the way
@@ -501,8 +501,14 @@ def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
     can be shown. ``png_cache_manager.save`` refuses a figure that has one and
     not the other, so the two must never be able to drift apart.
 
-    Only NWRFC is drawn. Product A, ResidCast and the rest render when the point
-    is clicked, where B7's render-time path draws them all fresh.
+    Only NWRFC is drawn. The ECMWF-Mamba Ensemble, ResidCast and the rest render
+    when the point is clicked, where B7's render-time path draws them all fresh.
+
+    "Newest available" rather than "issued today": DataOps' only NWRFC pull runs
+    at 02:30 PST, hours before NWRFC issues that Pacific day's forecasts, so no
+    run is ever in the table for the current Pacific day and a strict rule drew
+    nothing at all. The relaxation is safe because the label below states which
+    day the drawn run is from.
 
     The trace itself comes from ``viz_manager._add_forecast_overlay`` -- the same
     drawer the interactive figure uses -- so the thumbnail's violet line is the
@@ -519,16 +525,16 @@ def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
             f"  [{site_id}] NWRFC fetch failed; thumbnail stays forecast-free: {exc}")
         return False
 
-    run = png_cache_manager.select_current_day_run(runs)
+    run = png_cache_manager.select_newest_run(runs)
     if run is None:
         logger.debug(
-            f"  [{site_id}] no NWRFC run issued on the current Pacific day "
+            f"  [{site_id}] no NWRFC run with a readable issue date "
             f"({len(runs or [])} run(s) offered); hydrograph only")
         return False
 
     issue_date = png_cache_manager.pacific_issue_date(run.get('run_date'))
     if issue_date is None:
-        # select_current_day_run matched on this date, so it parses by
+        # select_newest_run matched on this date, so it parses by
         # construction; kept as a guard because the label is not optional.
         logger.warning(f"  [{site_id}] selected run has no issue date; hydrograph only")
         return False
@@ -766,15 +772,16 @@ def cmd_rebuild_pngs(args):
 
     # A thumbnail pipeline that silently stops carrying forecasts is the whole
     # defect class this feature sits in, so say so rather than leaving a zero in
-    # a counter nobody reads. Measured 2026-12-15: StreamFlow DataOps pulls
-    # NOAA_RFC once a day at 10:30 UTC and that pull lands the *previous*
-    # Pacific day's runs, so with the pull where it is no station can ever have
-    # a run issued on the current Pacific day. See the B8 report.
+    # a counter nobody reads. With B9's "newest available run" rule a zero here
+    # means the upstream NOAA_RFC pull has stopped, not merely that it runs
+    # early -- under B8's "current Pacific day" rule this fired every night,
+    # because DataOps pulls at 02:30 PST and NWRFC issues at ~07:30 PST, so
+    # every pull lands the previous Pacific day. See the B8 and B9 reports.
     if counters["rebuilt"] and with_forecast == 0:
         logger.warning(
-            "0 of %d rebuilt thumbnails carry an NWRFC forecast: no station had a "
-            "run issued on the current Pacific day. Check when the upstream "
-            "NOAA_RFC pull runs relative to this job.", counters["rebuilt"])
+            "0 of %d rebuilt thumbnails carry an NWRFC forecast: no station "
+            "offered a run with a readable issue date. Check that the upstream "
+            "NOAA_RFC pull is still running.", counters["rebuilt"])
 
     if counters["error"] > 0:
         sys.exit(1)
@@ -929,7 +936,7 @@ def _build_parser() -> argparse.ArgumentParser:
     rebuild_pngs = sub.add_parser(
         "rebuild_pngs",
         help="Generate hover PNG thumbnails from existing JSON plot cache, plus "
-             "the current Pacific day's NWRFC forecast (dated on the image)",
+             "the newest available NWRFC forecast (dated on the image)",
     )
     rebuild_pngs.add_argument(
         "--site", metavar="SITE_ID",
