@@ -492,30 +492,132 @@ def _find_y_max_in_window(fig, x_min: int, x_max: int) -> float:
     return y_max
 
 
-def _rebuild_png_one(site_id: str, force: bool) -> tuple[str, str, float]:
+def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
+    """Draw the current Pacific day's NWRFC forecast on `fig`, with its issue date.
+
+    Returns True if a forecast was drawn. The trace and the issue-date label are
+    added **together**: a thumbnail cannot be re-overlaid at render time the way
+    the interactive figure can (task B7), so the image is the only place its age
+    can be shown. ``png_cache_manager.save`` refuses a figure that has one and
+    not the other, so the two must never be able to drift apart.
+
+    Only NWRFC is drawn. Product A, ResidCast and the rest render when the point
+    is clicked, where B7's render-time path draws them all fresh.
+
+    The trace itself comes from ``viz_manager._add_forecast_overlay`` -- the same
+    drawer the interactive figure uses -- so the thumbnail's violet line is the
+    line a click shows, and the label is coloured off the drawn trace rather than
+    from a second copy of the palette.
+    """
+    from datetime import time as _time
+    from usgs_dashboard.data import png_cache_manager
+
+    try:
+        runs = dm.get_nwrfc_forecasts(site_id, num_runs=5, display_unit='cfs')
+    except Exception as exc:
+        logger.warning(
+            f"  [{site_id}] NWRFC fetch failed; thumbnail stays forecast-free: {exc}")
+        return False
+
+    run = png_cache_manager.select_current_day_run(runs)
+    if run is None:
+        logger.debug(
+            f"  [{site_id}] no NWRFC run issued on the current Pacific day "
+            f"({len(runs or [])} run(s) offered); hydrograph only")
+        return False
+
+    issue_date = png_cache_manager.pacific_issue_date(run.get('run_date'))
+    if issue_date is None:
+        # select_current_day_run matched on this date, so it parses by
+        # construction; kept as a guard because the label is not optional.
+        logger.warning(f"  [{site_id}] selected run has no issue date; hydrograph only")
+        return False
+
+    n_before = len(fig.data)
+    vm._add_forecast_overlay(fig, [run], unit='cfs')
+    drawn = list(fig.data)[n_before:]
+    if not drawn:
+        logger.warning(
+            f"  [{site_id}] NWRFC run {issue_date} produced no trace; hydrograph only")
+        return False
+
+    stamp = {png_cache_manager.FORECAST_META_KEY: {
+        'issue_date': issue_date.isoformat(),
+        'source': 'NWRFC',
+    }}
+    for trace in drawn:
+        trace.meta = stamp
+        trace.visible = True  # a PNG has no legend to un-hide a trace with
+
+    # PST or PDT, resolved for the issue date rather than hard-coded.
+    tz_label = datetime.combine(
+        issue_date, _time(12), tzinfo=png_cache_manager.PACIFIC_TZ).strftime('%Z')
+    label_color = getattr(getattr(drawn[0], 'line', None), 'color', None) or '#7B2D8E'
+
+    fig.add_annotation(
+        text=f"NWRFC forecast issued {issue_date.isoformat()} {tz_label}",
+        xref="paper", yref="paper", x=0.02, y=0.98,
+        xanchor="left", yanchor="top", showarrow=False,
+        font=dict(size=10, color=label_color),
+        bgcolor="rgba(255,255,255,0.78)",
+        bordercolor=label_color, borderwidth=1, borderpad=2,
+    )
+    return True
+
+
+def _rebuild_png_one(site_id: str, dm, vm,
+                     force: bool) -> tuple[str, str, float, bool]:
     """
     Generate and cache a hover PNG for a single site from its JSON plot cache.
 
-    Returns (site_id, status, elapsed_seconds).
+    The historical hydrograph comes from the JSON plot cache (which holds no
+    forecast since B7); the current Pacific day's NWRFC forecast is fetched and
+    drawn here, dated, by :func:`_add_dated_nwrfc_forecast`.
+
+    Returns (site_id, status, elapsed_seconds, forecast_drawn).
     Status is one of: 'rebuilt', 'skipped', 'error', 'no_json'.
+    ``forecast_drawn`` says whether a dated NWRFC trace made it onto the image,
+    so the caller can report a pipeline that has quietly stopped carrying them.
     """
     import plotly.graph_objects as go
     from usgs_dashboard.data import plot_cache_manager
     from usgs_dashboard.data import png_cache_manager
 
     if not force and png_cache_manager.exists(site_id):
-        return site_id, "skipped", 0.0
+        return site_id, "skipped", 0.0, False
 
     if not plot_cache_manager.exists(site_id):
-        return site_id, "no_json", 0.0
+        return site_id, "no_json", 0.0, False
 
     t0 = time.perf_counter()
     try:
         fig_dict, _ = plot_cache_manager.get(site_id)
         if fig_dict is None:
-            return site_id, "error", time.perf_counter() - t0
+            return site_id, "error", time.perf_counter() - t0, False
 
         fig = go.Figure(fig_dict)
+
+        # Strip the interactive furniture first, so the issue-date label added
+        # with the forecast below is not cleared along with it.
+        #
+        # Assigned directly rather than through update_layout: plotly 6 merges
+        # list layout properties ELEMENT-WISE, so `update_layout(annotations=[])`
+        # clears nothing and `update_layout(shapes=[filtered])` rewrites shape 0
+        # from element 0 instead of replacing the list — measured on 6.5.2, a
+        # two-shape figure came back as two copies of the survivor. A B7 cache
+        # entry carries neither, so this was inert, but it did not do what it
+        # said and this task now depends on it doing it.
+        fig.layout.annotations = []
+        fig.layout.updatemenus = []
+        fig.layout.shapes = tuple(
+            s for s in (fig.layout.shapes or [])
+            if not (getattr(s, "type", None) == "line"
+                    and getattr(s, "x0", None) == getattr(s, "x1", None))
+        )
+
+        # One forecast trace, dated, or none at all. Added before the axes are
+        # clipped so the y-ceiling below is computed with it on the figure.
+        forecast_drawn = _add_dated_nwrfc_forecast(fig, vm, dm, site_id)
 
         # Compute today as day-of-water-year (1=Oct 1 … 366=Sep 30).
         # The stored figure uses a linear integer x-axis, not dates.
@@ -563,30 +665,30 @@ def _rebuild_png_one(site_id: str, force: bool) -> tuple[str, str, float]:
             # no stretch.
             height=268,
             width=462,
-            updatemenus=[],
-            annotations=[],
-            shapes=[
-                s for s in (fig.layout.shapes or [])
-                if not (getattr(s, "type", None) == "line" and getattr(s, "x0", None) == getattr(s, "x1", None))
-            ],
             plot_bgcolor="#ffffff",
             paper_bgcolor="#ffffff",
         )
 
         ok = png_cache_manager.save(site_id, fig)
         status = "rebuilt" if ok else "error"
-        return site_id, status, time.perf_counter() - t0
+        return site_id, status, time.perf_counter() - t0, bool(ok and forecast_drawn)
 
     except Exception as exc:
         logger.error(f"  [{site_id}] PNG generation failed: {exc}")
-        return site_id, "error", time.perf_counter() - t0
+        return site_id, "error", time.perf_counter() - t0, False
 
 
 def cmd_rebuild_pngs(args):
     """Entry point for the rebuild_pngs sub-command."""
     import argparse as _argparse
+    from usgs_dashboard.components.viz_manager import get_visualization_manager
     from usgs_dashboard.data import plot_cache_manager
     from usgs_dashboard.data import png_cache_manager
+
+    # Needed by every path now, not just --nwrfc: the thumbnail carries the
+    # current Pacific day's NWRFC forecast, which has to be fetched per station.
+    dm = _get_data_manager()
+    vm = get_visualization_manager()
 
     if args.site:
         site_ids = [args.site]
@@ -601,7 +703,7 @@ def cmd_rebuild_pngs(args):
             nwrfc=True,
             forecast=False,
         )
-        site_ids = _build_station_list(_sel_args, _get_data_manager())
+        site_ids = _build_station_list(_sel_args, dm)
     else:
         site_ids = plot_cache_manager.list_cached()
 
@@ -630,18 +732,23 @@ def cmd_rebuild_pngs(args):
     os.makedirs(png_cache_manager.PNG_CACHE_DIR, exist_ok=True)
 
     counters = {"rebuilt": 0, "skipped": 0, "error": 0, "no_json": 0}
+    with_forecast = 0
     total = len(site_ids)
     start_time = time.perf_counter()
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        futures = {pool.submit(_rebuild_png_one, sid, args.force): sid for sid in site_ids}
+        futures = {pool.submit(_rebuild_png_one, sid, dm, vm, args.force): sid
+                   for sid in site_ids}
         for i, future in enumerate(as_completed(futures), start=1):
-            site_id, status, elapsed = future.result()
+            site_id, status, elapsed, forecast_drawn = future.result()
             counters[status] = counters.get(status, 0) + 1
+            with_forecast += 1 if forecast_drawn else 0
             icon = {"rebuilt": "✅", "skipped": "⏭️ ", "error": "❌", "no_json": "⚠️ "}[status]
             elapsed_str = f"{elapsed:.1f}s" if status not in ("skipped", "no_json") else "—"
+            fc = " +nwrfc" if forecast_drawn else ""
             print(
-                f"  [{i:>4}/{total}]  {icon}  {site_id:<15}  {status:<8}  {elapsed_str}",
+                f"  [{i:>4}/{total}]  {icon}  {site_id:<15}  {status:<8}  "
+                f"{elapsed_str}{fc}",
                 flush=True,
             )
 
@@ -652,9 +759,22 @@ def cmd_rebuild_pngs(args):
         f"rebuilt={counters['rebuilt']}  "
         f"skipped={counters['skipped']}  "
         f"no_json={counters['no_json']}  "
-        f"errors={counters['error']}"
+        f"errors={counters['error']}  "
+        f"with_forecast={with_forecast}"
     )
     print(f"{'─'*60}\n")
+
+    # A thumbnail pipeline that silently stops carrying forecasts is the whole
+    # defect class this feature sits in, so say so rather than leaving a zero in
+    # a counter nobody reads. Measured 2026-12-15: StreamFlow DataOps pulls
+    # NOAA_RFC once a day at 10:30 UTC and that pull lands the *previous*
+    # Pacific day's runs, so with the pull where it is no station can ever have
+    # a run issued on the current Pacific day. See the B8 report.
+    if counters["rebuilt"] and with_forecast == 0:
+        logger.warning(
+            "0 of %d rebuilt thumbnails carry an NWRFC forecast: no station had a "
+            "run issued on the current Pacific day. Check when the upstream "
+            "NOAA_RFC pull runs relative to this job.", counters["rebuilt"])
 
     if counters["error"] > 0:
         sys.exit(1)
@@ -808,7 +928,8 @@ def _build_parser() -> argparse.ArgumentParser:
     # ── rebuild_pngs ───────────────────────────────────────────────────────────
     rebuild_pngs = sub.add_parser(
         "rebuild_pngs",
-        help="Generate hover PNG thumbnails from existing JSON plot cache",
+        help="Generate hover PNG thumbnails from existing JSON plot cache, plus "
+             "the current Pacific day's NWRFC forecast (dated on the image)",
     )
     rebuild_pngs.add_argument(
         "--site", metavar="SITE_ID",
