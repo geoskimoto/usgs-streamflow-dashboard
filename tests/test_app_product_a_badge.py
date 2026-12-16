@@ -1,4 +1,4 @@
-"""Staleness badge and empty state for the Product A forecast (task B4).
+"""Staleness badge and empty state for the ECMWF-Mamba Ensemble (task B4).
 
 This is the task that makes ARCHITECTURE.md 6.4/6.6 unrepeatable on screen: a
 sibling endpoint served a three-month-old forecast as current with no age
@@ -27,6 +27,7 @@ import pytest
 
 import app as app_module
 from usgs_dashboard.components.viz_manager import VisualizationManager
+from usgs_dashboard.utils.config import ENSEMBLE_MODEL_NAME
 
 FORBIDDEN = re.compile(r"member|spread|uncertainty", re.IGNORECASE)
 
@@ -51,7 +52,7 @@ def _run(issue_date="2026-12-15", age_days=0, stale=False, stale_reason=None,
          missing=None):
     return [{
         "run_date": issue_date,
-        "model_label": "Product A Ensemble",
+        "model_label": "ECMWF-Mamba Ensemble",
         "model_key": "caravan_mamba_ens",
         "source": "product_a",
         "data": _frame(),
@@ -124,7 +125,7 @@ def test_stale_badge_shows_the_issue_date_and_how_old():
 def test_absent_forecast_says_so_explicitly():
     """Not an empty plot with no explanation -- a sentence."""
     text = _text(app_module.product_a_badge(_figure([])))
-    assert "No Product A forecast available for this basin" in text
+    assert f"No {ENSEMBLE_MODEL_NAME} forecast available for this basin" in text
 
 
 def test_absent_forecast_claims_no_issue_date():
@@ -139,7 +140,7 @@ def test_a_figure_that_predates_the_layer_does_not_claim_a_forecast():
     for traces that are not on the figure is exactly 6.6.
     """
     text = _text(app_module.product_a_badge(go.Figure()))
-    assert "No Product A forecast available for this basin" in text
+    assert f"No {ENSEMBLE_MODEL_NAME} forecast available for this basin" in text
     assert "issued" not in text
 
 
@@ -243,11 +244,11 @@ def test_the_badge_survives_a_plot_cache_round_trip():
     _run(issue_date="2026-12-10", age_days=5, stale=True, stale_reason="behind"),
 ])
 def test_a_drawn_fan_always_has_a_dated_badge_and_vice_versa(entries):
-    """The structural guard: no Product A trace without an issue date on screen,
+    """The structural guard: no ensemble trace without an issue date on screen,
     and no claimed issue date without traces behind it.
     """
     fig = _figure(entries)
-    drawn = [t for t in fig.data if (t.name or "").startswith("Product A")]
+    drawn = [t for t in fig.data if (t.name or "").startswith("ECMWF-Mamba Ensemble")]
     text = _text(app_module.product_a_badge(fig))
     if drawn:
         issue_date = entries[0]["run"]["issue_date"]
@@ -268,7 +269,7 @@ def test_a_negative_run_draws_nothing_and_badges_no_forecast():
     entries[0]["data"].loc[2, "q05"] = -50.0
     fig = _figure(entries)
     assert len(fig.data) == 0
-    assert "No Product A forecast available for this basin" in \
+    assert f"No {ENSEMBLE_MODEL_NAME} forecast available for this basin" in \
         _text(app_module.product_a_badge(fig))
 
 

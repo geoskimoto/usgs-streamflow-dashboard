@@ -1,4 +1,4 @@
-"""Product A quantile-fan overlay tests (task B3).
+"""ECMWF-Mamba Ensemble quantile-fan overlay tests (task B3).
 
 Follows tests/test_viz_manager_blended.py / test_viz_manager_precip.py.
 
@@ -35,7 +35,7 @@ _QUANTILES = ("q05", "q25", "q50", "q75", "q95")
 
 
 def _frame(n: int = 14, start: str = "2026-12-15") -> pd.DataFrame:
-    """A Product A forecast frame in the shape EnsembleForecastAdapter returns."""
+    """An ensemble forecast frame in the shape EnsembleForecastAdapter returns."""
     dates = pd.date_range(start, periods=n, freq="D")
     base = [700.0 + i * 10 for i in range(n)]
     return pd.DataFrame({
@@ -55,7 +55,7 @@ def _entry(**overrides):
     """One adapter run entry; freshness defaults to the live 'fresh' case."""
     entry = {
         "run_date": "2026-12-15",
-        "model_label": "Product A Ensemble",
+        "model_label": "ECMWF-Mamba Ensemble",
         "model_key": "caravan_mamba_ens",
         "source": "product_a",
         "data": _frame(),
@@ -103,7 +103,7 @@ def _overlay(entries, unit="cfs", fig=None):
 
 
 def _product_a_traces(fig):
-    return [t for t in fig.data if (t.name or "").startswith("Product A")]
+    return [t for t in fig.data if (t.name or "").startswith("ECMWF-Mamba Ensemble")]
 
 
 # ---------------------------------------------------------------------------

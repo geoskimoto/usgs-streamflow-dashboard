@@ -71,6 +71,12 @@ _DROP_STATUSES = {"blocking"}
 
 _QUANTILES = ("q05", "q25", "q50", "q75", "q95")
 
+#: Legend/badge vocabulary for this product. Kept in step with
+#: ``usgs_dashboard.utils.config.ENSEMBLE_MODEL_NAME`` by a test rather than by
+#: an import, so the data layer does not depend on the UI layer. ``model_key``,
+#: ``source`` and the routes are internals and keep their own names.
+MODEL_LABEL = "ECMWF-Mamba Ensemble"
+
 
 class EnsembleForecastAdapter:
     """Fetches Product A ensemble forecasts from precip-runoff-cast.
@@ -111,11 +117,93 @@ class EnsembleForecastAdapter:
         self._summary_cache_time: float = 0.0
         self._summary_cache_ttl: int = 900
 
+        # The service's self-describing variant block. Changes with the model
+        # version, not with each run, so it shares the registry's hour.
+        self._variant_cache: dict[str, Any] | None = None
+        self._variant_cache_time: float = 0.0
+        self._variant_cache_ttl: int = 3600
+
     # -- configuration --------------------------------------------------------
 
     def available(self) -> bool:
         """True when the adapter is configured enough to try a request."""
         return bool(self._api_url)
+
+    # -- the service's own description of itself -----------------------------
+
+    def variant_metadata(self) -> dict[str, Any]:
+        """What the service says about the variant it is serving.
+
+        Two of these fields exist so a client does not have to describe the
+        quantiles in its own words:
+
+        * ``quantile_basis``  -- ``"vincent_average_over_8_checkpoints"``
+        * ``n_members_means`` -- ``"weather ensemble member count, not a
+          quantile member count"``
+
+        They are returned for the UI to render **verbatim**. A paraphrase in the
+        dashboard is a second copy of the truth and drifts the first time the
+        service changes its basis.
+
+        Measured on the live service 2026-12-15: ``/basins/`` and the bulk
+        ``/latest/?summary=true`` both carry the ``variant`` block but **not**
+        ``n_members_means``, which appears only on a per-basin ``/latest/``. So
+        one basin is probed for it. Both calls are small (``limit=1``) and the
+        result is cached for an hour, because this changes when the model
+        version changes, not when a run is issued.
+
+        Returns ``{}`` on any failure and does **not** cache that: the caller is
+        expected to say the service is reporting nothing rather than substitute
+        wording of its own.
+        """
+        if not self._api_url:
+            return {}
+
+        now = time.time()
+        if (
+            self._variant_cache is not None
+            and now - self._variant_cache_time < self._variant_cache_ttl
+        ):
+            return self._variant_cache
+
+        try:
+            resp = self._session.get(
+                f"{self._api_url}{_API_PREFIX}/basins/",
+                params={"limit": 1},
+                timeout=_TIMEOUT,
+            )
+            resp.raise_for_status()
+            payload = resp.json() or {}
+            meta: dict[str, Any] = dict(payload.get("variant") or {})
+
+            basins = payload.get("basins") or []
+            basin_key = (basins[0] or {}).get("basin_key") if basins else None
+            if basin_key:
+                latest = self._session.get(
+                    f"{self._api_url}{_API_PREFIX}/basins/{basin_key}/latest/",
+                    timeout=_TIMEOUT,
+                )
+                latest.raise_for_status()
+                body = latest.json() or {}
+                for field in ("quantile_basis", "n_members_means",
+                              "prediction_kind"):
+                    if body.get(field):
+                        meta[field] = body[field]
+        except Exception as exc:
+            logger.warning(
+                "EnsembleForecastAdapter variant metadata failed: %s", exc)
+            return {}
+
+        if not meta:
+            logger.warning(
+                "EnsembleForecastAdapter: the service reported no variant "
+                "metadata; the UI will say so rather than describe the "
+                "quantiles in its own words")
+            return {}
+
+        self._variant_cache = meta
+        self._variant_cache_time = now
+        return meta
 
     # -- the basin registry ---------------------------------------------------
 
@@ -446,7 +534,7 @@ class EnsembleForecastAdapter:
         run = body.get("run") or {}
         return [{
             "run_date": str(run.get("issue_date") or "")[:10],
-            "model_label": "Product A Ensemble",
+            "model_label": MODEL_LABEL,
             "model_key": (body.get("variant") or {}).get("key", "caravan_mamba_ens"),
             "source": "product_a",
             "data": df,
