@@ -179,7 +179,7 @@ No I/O, no Dash, no plotting. Dates are `datetime.date`. Model keys are
 
 Constants: `COMMON_LEADS = (1, …, 8)`, `LEAD_OFFSET = {"nwrfc": 0, "resid_cast": 0,
 "ecmwf_mamba": 1}`, `LEAD_BUCKETS = ((1, 3), (4, 8))`, `MIN_PAIRS = 5`,
-`MIN_SKILL_DATES = 10`, `MIN_CALIBRATION_DATES = 30`, `QUANTILE_COLUMNS =
+`MIN_SKILL_DATES = 10`, `BOOTSTRAP_BLOCK_DAYS = 3`, `MIN_CALIBRATION_DATES = 30`, `QUANTILE_COLUMNS =
 ("q05_cfs", "q25_cfs", "q50_cfs", "q75_cfs", "q95_cfs")`.
 
 A **run** is `{"issue_date": date, "rows": [{"lead": int, "valid_date": date,
@@ -398,6 +398,48 @@ Display names (constant `VERIFICATION_MODEL_NAMES` in `usgs_dashboard/utils/conf
 - `update_multi_plots` fetches `get_recent_verification` only when
   `"recent_performance"` is in the plot options, and passes it to
   `add_forecast_layers`.
+
+### 4d. Amendments after the independent mutation evaluation (2026-12-24)
+
+The evaluator scored the pure module at 474/575 mutants killed and found the
+points below. They amend R14, R15 and section 4a; where they conflict with the
+earlier text, this section wins.
+
+- **A1 One pair per cell.** `build_pairs` returns at most one pair per
+  (valid date, lead). Duplicate rows inside a run, or two runs with the same
+  issue date, keep the first encountered (runs arrive newest first). Without
+  this, duplicate NWRFC bodies made `skill_scores` raise.
+- **A2 Per-lead minimum inside buckets (R14).** A lead enters a bucket mean only
+  if it has at least `MIN_PAIRS` pairs; a lead with fewer is left out of the mean
+  and out of `leads`. The bucket is `sufficient` only if at least one lead
+  entered; `n_pairs` and `n_dates` count only the leads that entered. (Before, a
+  single bad lead-8 pair carried one fifth of the 4–8 bucket.)
+- **A3 Same rule for skill (R15).** In `skill_scores`, after the matched sample
+  and the persistence drop, a lead enters a bucket only with at least `MIN_PAIRS`
+  cells; `n_pairs`/`n_dates` count the leads that entered; no lead entering means
+  `insufficient`.
+- **A4 Block bootstrap (R15).** Errors on consecutive days are correlated, and
+  resampling single dates labelled a true skill of 0 as "ok" 20–45% of the time
+  in the evaluator's simulation. The bootstrap now resamples **circular blocks
+  of `BOOTSTRAP_BLOCK_DAYS = 3` consecutive valid dates** (consecutive in the
+  sorted list of the bucket's distinct valid dates, wrapping at the end): each
+  replicate draws ceil(n_dates / 3) block starts and keeps the first n_dates
+  dates. All leads and models of a date still travel together. An interval that
+  touches 0 at either end, including [0, 0], reads `not_distinguishable`.
+- **A5 Wording (UI).** Wherever a skill interval is shown the panel also says
+  "Intervals are indicative; with about two weeks of data they tend to be too
+  narrow."
+- **A6 Mamba re-issue edge cases (R6).** A run with no `issued_at` is dropped (it
+  cannot be shown not to be a late re-issue). A timestamp without a UTC offset is
+  read as UTC; one with an offset is converted to UTC first. The window hour is
+  the run's `window_start_utc_hour`, else the basin's, else 0. The
+  `include_superseded` body shape (a top-level `runs` list of `{run, leads}`
+  entries, or entries carrying the run fields directly beside `leads`) is
+  accepted and only its current run is used.
+- **A7 Coverage bounds (R16).** An observation exactly on a quantile counts as
+  inside the interval.
+- **A8 Missing forecast values.** A row whose forecast is null or NaN is skipped
+  by the normalisers and by `build_pairs`; it does not reject the run.
 
 ## 5. Integration impact
 

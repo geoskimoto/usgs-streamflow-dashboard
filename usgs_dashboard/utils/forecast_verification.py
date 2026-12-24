@@ -569,3 +569,41 @@ def envelope(pairs: pd.DataFrame) -> pd.DataFrame:
         "n_leads": g["lead"].nunique(),
     }).reset_index()
     return out[columns].sort_values("valid_date").reset_index(drop=True)
+
+
+# ── one-call summary for the data layer ──────────────────────────────────────
+
+MODEL_ORDER = ("nwrfc", "resid_cast", "ecmwf_mamba")
+
+
+def summarize(
+    pairs_by_model: Mapping[str, Optional[pd.DataFrame]],
+    observed: Any,
+    *,
+    n_boot: int = 1000,
+    seed: int = 0,
+) -> dict:
+    """Everything the verification tab and the plot overlay draw, in one dict.
+
+    Comparative scores (``lead_scores``, ``bucket_scores``, both skill frames)
+    are on the matched sample. ``error_grid``, ``envelopes`` and ``coverage``
+    describe one model at a time, so they use that model's own pairs.
+    """
+    present = _nonempty(pairs_by_model)
+    models = [m for m in MODEL_ORDER if m in present] + [m for m in present if m not in MODEL_ORDER]
+    matched = matched_sample(pairs_by_model)
+    matched_present = {m: matched[m] for m in models}
+    mamba = present.get("ecmwf_mamba")
+    return {
+        "models": models,
+        "matched": matched,
+        "lead_scores": {m: lead_scores(matched_present[m]) for m in models},
+        "bucket_scores": {m: bucket_scores(matched_present[m]) for m in models},
+        "skill_persistence": skill_scores(present, observed, "persistence", n_boot=n_boot, seed=seed),
+        "skill_nwrfc": skill_scores(present, observed, "nwrfc", n_boot=n_boot, seed=seed),
+        "coverage": coverage(mamba) if mamba is not None else None,
+        "error_grid": {m: error_grid(present[m]) for m in models},
+        "lines": {m: line for m, line in flattened_lines(present).items() if m in present},
+        "envelopes": {m: envelope(present[m]) for m in models},
+        "n_matched_cells": len(_cells(matched_present[models[0]])) if models else 0,
+    }
