@@ -234,6 +234,73 @@ Overlay:
   has (R18, R20).
 - `envelope(pairs) -> DataFrame` with `valid_date, min_cfs, max_cfs, n_leads` (R19).
 
+### 4b. Data-layer interface
+
+**`fv.summarize(pairs_by_model, observed, *, n_boot=1000, seed=0) -> dict`** (pure,
+added to `forecast_verification.py`). Keys:
+`models` (list of model keys that have pairs, in the order nwrfc, resid_cast,
+ecmwf_mamba), `matched` (`matched_sample` of the input), `lead_scores` and
+`bucket_scores` (dict model → frame, computed on the **matched** pairs),
+`skill_persistence` and `skill_nwrfc` (`skill_scores` frames), `coverage`
+(`coverage` of ecmwf_mamba's own, unmatched pairs; `None` when it has none),
+`error_grid` (dict model → `error_grid` of that model's own, unmatched pairs),
+`lines` (`flattened_lines` of the input), `envelopes` (dict model → `envelope` of
+its own pairs), `n_matched_cells` (int). Models without pairs appear in no
+per-model dict.
+
+**`resid_cast/recent_verification_client.py`**
+- `class SourceUnavailable(Exception)` — message never contains a URL or token.
+- `class RecentVerificationClient`, configured only from the environment:
+  `USE_RECENT_VERIFICATION` (default false), `VERIFICATION_API_URL`,
+  `VERIFICATION_API_TOKEN`, `RESID_CAST_API_URL`, `RESID_CAST_API_TOKEN`,
+  `ENSEMBLE_CAST_API_URL` (falling back to `PRECIP_CAST_API_URL`, then
+  `RESID_CAST_API_URL`), `ENSEMBLE_CAST_API_TOKEN` (falling back to
+  `RESID_CAST_API_TOKEN`). All HTTP goes through `self._session.get(url,
+  params=…, headers=…, timeout=…)` (a `requests.Session`), with the bearer token
+  passed per request in `headers`.
+  - `enabled() -> bool`: the flag is true and `VERIFICATION_API_URL` is set.
+  - `nwrfc_id_for_site(site_id) -> str | None`: inverse lookup in
+    `data/nwrfc_usgs_crosswalk.json` (NWRFC id → USGS id).
+  - `fetch_nwrfc(nwrfc_id) -> list[dict]`: `GET {VERIFICATION}/api/v1/daily/runs/`,
+    then `GET …/api/v1/daily/stations/{nwrfc_id}/timeseries/?run_date=YYYY-MM-DD`
+    for each run. A 404 for one run date is skipped.
+  - `fetch_resid_cast(nwrfc_id) -> list[dict]`:
+    `GET {RESID_CAST}/api/v1/stations/{nwrfc_id}/forecasts/?limit=20`.
+  - `fetch_mamba(basin_key) -> list[dict]`:
+    `GET {ENSEMBLE}/api/v1/ensemble-forecasts/basins/{key}/issues/?limit=30`, then
+    `GET …/issues/{issue_date}/?units=cfs` for each listed issue date.
+  - For every fetch: a 404 on the first request returns `[]`; a connection error,
+    timeout, 401/403 or 5xx on the first request raises `SourceUnavailable`; an
+    unconfigured base URL raises `SourceUnavailable`. A failure on a follow-up
+    request (one run date / issue date) skips that item, unless every follow-up
+    fails, which raises `SourceUnavailable`.
+
+**`USGSDataManager.get_recent_verification(site_id, agency="USGS", today=None) -> dict`**
+Never raises. Uses `self._recent_verification` (a `RecentVerificationClient`, or
+`None`), `self._ensemble_forecast.basin_key_for_site(site_id, agency=agency)`
+for the Mamba basin, and `self.get_current_year_data(site_id, "cfs")` for
+observations (columns `datetime`, `discharge`). Result keys:
+- `status`: `"disabled"` (client is `None` or not enabled; nothing is fetched),
+  `"no_observations"` (observations empty or failed; nothing is scored), or `"ok"`.
+- When `"ok"`: `site_id`, `today` (date; default the current
+  America/Los_Angeles date), `fetched_at` (aware UTC datetime), `observed`
+  (Series of cfs indexed by date), `pairs` (dict of all three model keys →
+  pairs frame, built with `fv.build_pairs`), `summary` (`fv.summarize` result),
+  `stage_gauge` (bool), and `models`: dict of all three model keys →
+  `{"status", "newest_issue", "n_pairs"}` with status `"ok"` (has pairs),
+  `"no_data"` (source answered but no scoreable pairs), `"not_applicable"`
+  (no NWRFC id / no Mamba basin for this gauge; that source is not called) or
+  `"unavailable"` (`SourceUnavailable`); `newest_issue` is the newest issue date
+  among that model's pairs or `None`.
+- One source being unavailable never prevents the others from being returned.
+- Stage gauges: `config/stage_as_discharge_gauges.json` holds
+  `{"cutoff_issue_date": "2026-12-18", "nwrfc_ids": […]}`. For a listed gauge,
+  `stage_gauge` is true and nwrfc and resid_cast pairs are built with
+  `exclude_issue_before` = the cutoff; ecmwf_mamba is unaffected. A missing or
+  unreadable file means no gauge is listed.
+- Only `"ok"` results are cached, per (site_id, agency), for 3600 s
+  (`time.monotonic`), so a second call inside the hour makes no HTTP request.
+
 ## 5. Integration impact
 
 - **Neighbours:** read-only consumer of three services. No code change in any.
