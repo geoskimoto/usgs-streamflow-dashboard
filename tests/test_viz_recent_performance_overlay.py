@@ -32,6 +32,7 @@ import re
 import pandas as pd
 import plotly.graph_objects as go
 import pytest
+from plotly.io.json import to_json_plotly
 
 from tests import verification_ui_helpers as h
 from tests.verification_ui_helpers import DISPLAY, day
@@ -568,6 +569,27 @@ class TestNeverRaises:
 # add_forecast_layers pass-through and the cacheable base (R21)
 # ===========================================================================
 
+def _canonical_json(obj) -> str:
+    """Every field of a figure dict / list of trace dicts as one comparable
+    string (plotly's encoder serialises numpy arrays, timestamps, etc.)."""
+    return to_json_plotly(obj, pretty=False)
+
+
+def _built_on_one_calendar_day(build):
+    """Run `build()` so that everything it makes was made on one calendar day.
+
+    The figures carry a "now"-dependent Today marker, so two figures built
+    either side of midnight may legitimately differ. No clock-freezing library
+    is installed, so the build is simply repeated if the date rolled over.
+    """
+    for _ in range(3):
+        before = pd.Timestamp.now().normalize()
+        built = build()
+        if pd.Timestamp.now().normalize() == before:
+            return built
+    pytest.fail("could not build the figures within one calendar day")
+
+
 class TestForecastLayersPassThrough:
     def test_without_the_new_arguments_no_recent_performance_traces(self, vm):
         # Passes before the feature exists (there is nothing to add yet); it is
@@ -577,10 +599,13 @@ class TestForecastLayersPassThrough:
         assert _bands(out) == []
 
     def test_explicit_none_is_exactly_the_same_as_omitting_the_arguments(self, vm):
-        plain = vm.add_forecast_layers(_base(vm), **_forecast_kwargs())
-        explicit = vm.add_forecast_layers(_base(vm), **_forecast_kwargs(),
-                                          recent_verification=None, band_model=None)
-        assert explicit.to_dict() == plain.to_dict()
+        plain, explicit = _built_on_one_calendar_day(lambda: (
+            vm.add_forecast_layers(_base(vm), **_forecast_kwargs()),
+            vm.add_forecast_layers(_base(vm), **_forecast_kwargs(),
+                                   recent_verification=None, band_model=None)))
+        # Whole figure (data + layout), every field; JSON because the figures
+        # hold numpy arrays, which `==` on the dicts cannot compare.
+        assert _canonical_json(explicit.to_dict()) == _canonical_json(plain.to_dict())
 
     def test_recent_verification_adds_the_overlay(self, vm, result):
         out = vm.add_forecast_layers(_base(vm), **_forecast_kwargs(), recent_verification=result)
@@ -588,10 +613,12 @@ class TestForecastLayersPassThrough:
         assert _band_models(out) == {"ecmwf_mamba"}
 
     def test_forecast_traces_are_the_same_with_and_without_the_overlay(self, vm, result):
-        plain = vm.add_forecast_layers(_base(vm), **_forecast_kwargs())
-        out = vm.add_forecast_layers(_base(vm), **_forecast_kwargs(), recent_verification=result)
-        assert ([t.to_plotly_json() for t in _not_overlay(out)]
-                == [t.to_plotly_json() for t in plain.data])
+        plain, out = _built_on_one_calendar_day(lambda: (
+            vm.add_forecast_layers(_base(vm), **_forecast_kwargs()),
+            vm.add_forecast_layers(_base(vm), **_forecast_kwargs(),
+                                   recent_verification=result)))
+        assert (_canonical_json([t.to_plotly_json() for t in _not_overlay(out)])
+                == _canonical_json([t.to_plotly_json() for t in plain.data]))
 
     def test_band_model_is_passed_through(self, vm, result):
         out = vm.add_forecast_layers(_base(vm), **_forecast_kwargs(),
