@@ -386,8 +386,11 @@ class TestScorecardRows:
         summary = h.summarize(fv, _thin_pairs())
         rows = vp.scorecard_rows(summary)
         for model in ("nwrfc", "resid_cast"):
-            row = _row(rows, model, "1-3")                      # 4 pairs over 2 dates
-            assert row["n"] == "4 pairs / 2 dates"
+            # AMENDED 4d-A2: n counts only the leads that entered the bucket (a lead
+            # needs >= MIN_PAIRS pairs). Leads 1 and 2 hold 2 pairs each, so neither
+            # enters and the bucket reports 0 pairs / 0 dates (was "4 pairs / 2 dates").
+            row = _row(rows, model, "1-3")
+            assert row["n"] == "0 pairs / 0 dates"
             assert row["bias_cfs"] is None
             assert row["mae_cfs"] is None
             assert row["rmse_cfs"] is None
