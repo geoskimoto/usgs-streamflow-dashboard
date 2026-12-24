@@ -301,6 +301,99 @@ observations (columns `datetime`, `discharge`). Result keys:
 - Only `"ok"` results are cached, per (site_id, agency), for 3600 s
   (`time.monotonic`), so a second call inside the hour makes no HTTP request.
 
+### 4c. UI interface
+
+Display names (constant `VERIFICATION_MODEL_NAMES` in `usgs_dashboard/utils/config.py`):
+`{"nwrfc": "NWRFC", "resid_cast": "ResidCast", "ecmwf_mamba": ENSEMBLE_MODEL_NAME}`.
+"result" below is the dict from `get_recent_verification`.
+
+**`usgs_dashboard/components/verification_panel.py`** (no data fetching)
+- `scorecard_rows(summary) -> list[dict]`: one row per (model with pairs, bucket),
+  keys `model` (display name), `leads` (e.g. `"1-3"`), `n` (`"12 pairs / 6 dates"`),
+  `bias_cfs`, `mae_cfs`, `rmse_cfs` (numbers, or `None` when insufficient),
+  `skill_persistence`, `skill_nwrfc` (text). Skill text is `"insufficient data"`,
+  `"not distinguishable"` (followed by the interval), or the skill to two decimals
+  followed by the 90% interval, e.g. `"0.31 (0.12 to 0.47)"`. The NWRFC row's
+  `skill_nwrfc` is `"—"`.
+- `lead_bars_figure(summary, unit="cfs", dark_mode=False) -> go.Figure`: two
+  stacked panels sharing the lead axis, MAE on top and bias below, one bar trace
+  per model per panel named with the display name; x title "Lead (days)"; y titles
+  carry the unit ("MAE (cfs)", "Bias (cfs)"); insufficient leads are not drawn;
+  values convert to cms when `unit="cms"`.
+- `error_grid_figure(summary, dark_mode=False) -> go.Figure`: one `Heatmap` per
+  model with pairs, x = lead, y = issue date, z = percent error clamped to
+  ±100 with `zmin=-100, zmax=100, zmid=0` and a diverging colourscale; the
+  unclamped percent and the cfs error are in `customdata` and shown by the
+  hovertemplate; cells without a value are `None`/NaN, never 0.
+- `coverage_rows(summary) -> list[dict]`: per bucket, keys `leads`, `inside_50`
+  (`"7 of 12 pairs over 6 dates"`), `inside_90`, `below_q05`, `above_q95`
+  (percent text), `nominal` (`"50% / 90%"`); `[]` when there is no coverage.
+- `build_verification_panel(result, unit="cfs", dark_mode=False) -> list` of Dash
+  components:
+  - `status == "disabled"` → `[]`.
+  - `status == "no_observations"` → exactly one alert whose text is "Observed flows
+    could not be loaded, so forecasts cannot be scored right now. Please try again
+    shortly."
+  - `ok` and no model has pairs → an alert containing "No forecasts are verified
+    for this gauge", and no graphs.
+  - `ok` otherwise: a scorecard table (`id="verification-scorecard"`), the lead
+    bars (`dcc.Graph id="verification-lead-bars"`), the error grid
+    (`id="verification-error-grid"`), and for Mamba a coverage table
+    (`id="verification-coverage"`) captioned "too few dates to judge calibration"
+    when no bucket has `enough_dates`.
+  - Always, when `ok` with pairs: the matched-sample size; per model the newest
+    issue date scored (R26); "Observations are provisional"; the sentence "NSE, KGE
+    and R² are not shown: the sample is too small" with a link to
+    `https://verify.streamflows.org`; the bias sign convention ("positive =
+    over-forecast").
+  - Exactly one model with pairs → text containing "no comparison is available".
+  - A model with status `unavailable` → "<display name> scores are unavailable
+    right now — the forecast service did not respond." and the other models still
+    render (R25).
+  - Mamba has pairs → text containing "lead 1 is issued during its valid day".
+  - `stage_gauge` true → a warning containing "2026-12-18" (R8).
+  - Never raises on an `ok` result whose summary frames are empty.
+
+**`VisualizationManager.add_recent_performance_overlay(fig, result, band_model=None, unit="cfs") -> go.Figure`**
+- `result` is `None` or its status is not `"ok"` → the figure is returned unchanged.
+- Otherwise one line trace per model in `summary["lines"]` that has rows, with
+  `meta = {"recent_performance": True, "model": <key>, "kind": "line"}`, x = day
+  of water year of the valid date (from `water_year_calculator`), y = `mean_cfs`
+  in the display unit, name starting with the display name and containing
+  "recent mean", and a hovertemplate/customdata stating the number of leads (R20).
+- The band is drawn only for `band_model` (default: the first of ecmwf_mamba,
+  resid_cast, nwrfc that has an envelope) as traces with `meta["kind"] == "band"`
+  from `summary["envelopes"]` (R19). At most one model has band traces.
+- Line colours differ between models and none equals a colour already used by a
+  trace on the figure (R22). Never raises; on error the figure is returned
+  without overlay traces.
+- `add_forecast_layers(…, recent_verification=None, band_model=None)` calls it
+  when `recent_verification` is given; without it the output is exactly as before.
+  `create_water_year_base` never contains a trace with `meta["recent_performance"]` (R21).
+
+**`app.py`**
+- `analysis_section(verification_enabled: bool) -> list`: the detail-panel block
+  that today holds the period-of-record prompt, its loading container and the
+  water-year-volume card. With `False` it returns exactly today's components
+  (ids `annual-summary-prompt-row`, `load-annual-summary-btn`,
+  `annual-summary-container`, `wyv-section`, `wyv-graph`, … unchanged) and no
+  tabs. With `True` it returns a `dbc.Tabs(id="detail-analysis-tabs",
+  active_tab="tab-por")` whose first tab (`tab_id="tab-por"`, label "Period of
+  record") holds those same components and whose second (`tab_id=
+  "tab-verification"`, label "Forecast verification") holds
+  `html.Div(id="verification-container")` inside a `dcc.Loading`.
+- `plot-options-checklist` gains the option value `"recent_performance"` (label
+  "Show recent forecast performance"), not selected by default, only when
+  verification is enabled (R18).
+- Callback `render_verification(active_tab, selected_gauge, flow_unit, dark_mode)`
+  → `verification-container.children`: raises `PreventUpdate` unless
+  `active_tab == "tab-verification"` and a gauge is selected (so nothing is
+  fetched before the tab is opened, R23); otherwise returns
+  `build_verification_panel(data_manager.get_recent_verification(gauge), …)`.
+- `update_multi_plots` fetches `get_recent_verification` only when
+  `"recent_performance"` is in the plot options, and passes it to
+  `add_forecast_layers`.
+
 ## 5. Integration impact
 
 - **Neighbours:** read-only consumer of three services. No code change in any.
