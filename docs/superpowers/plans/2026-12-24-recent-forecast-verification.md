@@ -136,7 +136,7 @@ Data sources (all existing, all over HTTP, none modified):
 
 | Model | Source | Notes |
 |---|---|---|
-| NWRFC | verification API `GET /api/v1/daily/stations/{id}/timeseries/?run_date=` | Daily values per run, 14 days of runs retained. Run list from `/daily/runs/`. |
+| NWRFC | verification API `GET /api/v1/daily/stations/{id}/timeseries/?run_date=` | Daily values per run, 14 runs retained, leads 1–7 in practice. Run list from `/daily/runs/`. |
 | ResidCast | resid-cast API `GET /api/v1/stations/{id}/forecasts/?limit=20` | Cap is 20 runs. Each prediction also carries `nwrfc_value_cfs`. |
 | ECMWF-Mamba | precip-runoff-cast `GET /basins/{key}/issues/` then `/issues/{date}/?units=cfs` | One call per issue date; mean and five quantiles. |
 | Observed | `data_manager` daily means already used for the plot | One observation source for all models. |
@@ -169,6 +169,70 @@ into the verification service behind one endpoint (section 11, Q4).
 History depth: 14 valid days at lead 8 needs 22 issue dates. NWRFC has 14 runs,
 ResidCast 20, Mamba starts 2026-12-14. Early cells will be empty and fill in as
 archives deepen; R10, R11 and R20 make that visible rather than misleading.
+
+### 4a. Pure module interface (`usgs_dashboard/utils/forecast_verification.py`)
+
+No I/O, no Dash, no plotting. Dates are `datetime.date`. Model keys are
+`"nwrfc"`, `"resid_cast"`, `"ecmwf_mamba"`.
+
+Constants: `COMMON_LEADS = (1, …, 8)`, `LEAD_OFFSET = {"nwrfc": 0, "resid_cast": 0,
+"ecmwf_mamba": 1}`, `LEAD_BUCKETS = ((1, 3), (4, 8))`, `MIN_PAIRS = 5`,
+`MIN_SKILL_DATES = 10`, `MIN_CALIBRATION_DATES = 30`, `QUANTILE_COLUMNS =
+("q05_cfs", "q25_cfs", "q50_cfs", "q75_cfs", "q95_cfs")`.
+
+A **run** is `{"issue_date": date, "rows": [{"lead": int, "valid_date": date,
+"forecast_cfs": float, …optional quantile columns}]}`.
+
+Normalisers (wire payload → list of runs, newest first; shapes as recorded in
+`tests/fixtures/recent_verif_*.json`):
+- `normalize_nwrfc(timeseries_bodies: list[dict]) -> list[run]` — bodies of the
+  verification API `/daily/stations/{id}/timeseries/` (parallel arrays
+  `run_date, lead_date, lead_day, observed_cfs, forecast_cfs`). Bodies without
+  those arrays (error bodies) are skipped.
+- `normalize_resid_cast(payload: list[dict]) -> list[run]` — R7. `issue_date` is
+  the date of the forecast's `issued_at`; value is `corrected_value_cfs` of the
+  first forecast variant.
+- `normalize_mamba(bodies: list[dict]) -> list[run]` — R5, R6. Value is
+  `mean_cfs`; quantiles carried through. Local date of `issued_at` is taken after
+  subtracting `run.window_start_utc_hour` hours from the UTC timestamp.
+
+Pairs and samples:
+- `build_pairs(model, runs, observed, *, today, window_days=14,
+  exclude_issue_before=None) -> DataFrame` — R1–R4, R8. `observed` is a
+  `pd.Series` of cfs indexed by `date`. Columns: `model, issue_date, valid_date,
+  lead, forecast_cfs, observed_cfs` plus quantile columns when present. Valid
+  dates are `today − window_days … today − 1`. Rejected runs are logged at
+  WARNING on logger `usgs_dashboard.utils.forecast_verification`.
+- `matched_sample(pairs_by_model: dict[str, DataFrame]) -> dict[str, DataFrame]`
+  — R10; an empty or missing model is ignored rather than emptying the others.
+
+Scores:
+- `lead_scores(pairs) -> DataFrame` indexed by lead with `n_pairs, n_dates,
+  bias_cfs, pbias_pct, mae_cfs, rmse_cfs, sufficient`. Metric columns are NaN
+  where `sufficient` is False (R11, R13).
+- `bucket_scores(pairs, buckets=LEAD_BUCKETS) -> DataFrame` indexed by bucket
+  label `"1-3"`, `"4-8"` with `leads` (tuple of leads included), `n_pairs,
+  n_dates, bias_cfs, mae_cfs, rmse_cfs, sufficient` (R14). A lead with no pairs
+  is left out of the mean and out of `leads`.
+- `persistence_values(pairs, observed) -> Series` aligned to `pairs`: observed on
+  `issue_date + (1 − LEAD_OFFSET[model]) − 2 days`, NaN when missing (R15).
+- `skill_scores(pairs_by_model, observed, reference, *, buckets=LEAD_BUCKETS,
+  n_boot=1000, seed=0) -> DataFrame` with `reference` either `"persistence"` or
+  `"nwrfc"`; rows per (model, bucket) with `skill, ci_low, ci_high, n_pairs,
+  n_dates, status` where status is one of `"ok"`, `"not_distinguishable"`,
+  `"insufficient"` (R15). Input is matched internally; with `"nwrfc"` the nwrfc
+  model has no row.
+- `coverage(pairs, buckets=LEAD_BUCKETS) -> DataFrame` indexed by bucket with
+  `n_pairs, n_dates, k_50, k_90, share_below_q05, share_above_q95,
+  enough_dates` (R16).
+- `error_grid(pairs) -> DataFrame` with `issue_date, lead, pct_error, error_cfs`;
+  `pct_error` NaN where observed ≤ 0 (R17). Clamping is a display concern.
+
+Overlay:
+- `flattened_lines(pairs_by_model) -> dict[str, DataFrame]` with `valid_date,
+  mean_cfs, n_leads`, using for each valid date only leads every supplied model
+  has (R18, R20).
+- `envelope(pairs) -> DataFrame` with `valid_date, min_cfs, max_cfs, n_leads` (R19).
 
 ## 5. Integration impact
 

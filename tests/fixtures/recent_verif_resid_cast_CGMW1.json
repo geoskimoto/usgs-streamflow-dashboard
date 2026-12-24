@@ -1,0 +1,1316 @@
+[
+ {
+  "station": "CGMW1",
+  "run_id": 488,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-23T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 6110.0,
+      "corrected_value_cfs": 6221.325988116426
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-24",
+      "nwrfc_value_cfs": 7862.5,
+      "corrected_value_cfs": 7765.133523163927
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-25",
+      "nwrfc_value_cfs": 11825.0,
+      "corrected_value_cfs": 11609.290069179577
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-26",
+      "nwrfc_value_cfs": 10975.0,
+      "corrected_value_cfs": 10898.270195007324
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-27",
+      "nwrfc_value_cfs": 9527.5,
+      "corrected_value_cfs": 9629.741119384766
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-28",
+      "nwrfc_value_cfs": 7757.5,
+      "corrected_value_cfs": 8170.996978759766
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-29",
+      "nwrfc_value_cfs": 5877.5,
+      "corrected_value_cfs": 6363.279861450195
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-30",
+      "nwrfc_value_cfs": 5312.5,
+      "corrected_value_cfs": 5941.3424072265625
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 487,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-22T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 7765.0,
+      "corrected_value_cfs": 8067.123859969278
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 6505.0,
+      "corrected_value_cfs": 6512.3417759928825
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-24",
+      "nwrfc_value_cfs": 7660.0,
+      "corrected_value_cfs": 7603.152014184535
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-25",
+      "nwrfc_value_cfs": 11375.0,
+      "corrected_value_cfs": 11356.47897720337
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-26",
+      "nwrfc_value_cfs": 10687.5,
+      "corrected_value_cfs": 10776.103103637695
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-27",
+      "nwrfc_value_cfs": 8902.5,
+      "corrected_value_cfs": 9252.618896484375
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-28",
+      "nwrfc_value_cfs": 7697.5,
+      "corrected_value_cfs": 8118.7308349609375
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-29",
+      "nwrfc_value_cfs": 5945.0,
+      "corrected_value_cfs": 6519.291397094727
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 486,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-21T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 9280.0,
+      "corrected_value_cfs": 10560.282634324656
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 8547.5,
+      "corrected_value_cfs": 8680.263670282398
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 6437.5,
+      "corrected_value_cfs": 6587.022701459258
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-24",
+      "nwrfc_value_cfs": 7930.0,
+      "corrected_value_cfs": 7843.464767456055
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-25",
+      "nwrfc_value_cfs": 11725.0,
+      "corrected_value_cfs": 11716.97811126709
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-26",
+      "nwrfc_value_cfs": 10260.0,
+      "corrected_value_cfs": 10431.184997558594
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-27",
+      "nwrfc_value_cfs": 8075.0,
+      "corrected_value_cfs": 8302.844245910645
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-28",
+      "nwrfc_value_cfs": 7125.0,
+      "corrected_value_cfs": 7467.471244812012
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 485,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-20T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 11975.0,
+      "corrected_value_cfs": 12176.985717074993
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 12425.0,
+      "corrected_value_cfs": 12552.980634424955
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 8817.5,
+      "corrected_value_cfs": 8364.203979492188
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-24",
+      "nwrfc_value_cfs": 7970.0,
+      "corrected_value_cfs": 7817.757385253906
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-25",
+      "nwrfc_value_cfs": 10900.0,
+      "corrected_value_cfs": 11019.330871582031
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-26",
+      "nwrfc_value_cfs": 10052.5,
+      "corrected_value_cfs": 10367.203689575195
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-27",
+      "nwrfc_value_cfs": 7967.5,
+      "corrected_value_cfs": 8157.890640258789
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 484,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-19T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 9980.0,
+      "corrected_value_cfs": 9206.06290467595
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 10325.0,
+      "corrected_value_cfs": 10212.225176757012
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 11050.0,
+      "corrected_value_cfs": 10945.290561190044
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 9502.5,
+      "corrected_value_cfs": 9394.520462036133
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 6880.0,
+      "corrected_value_cfs": 6812.41633605957
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-24",
+      "nwrfc_value_cfs": 6927.5,
+      "corrected_value_cfs": 7008.505477905273
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-25",
+      "nwrfc_value_cfs": 9240.0,
+      "corrected_value_cfs": 9374.320747375488
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-26",
+      "nwrfc_value_cfs": 8770.0,
+      "corrected_value_cfs": 8922.397399902344
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 483,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-18T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 5605.0,
+      "corrected_value_cfs": 5196.215679530251
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 6755.0,
+      "corrected_value_cfs": 6644.312385070855
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 7312.5,
+      "corrected_value_cfs": 7183.405362547204
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 8835.0,
+      "corrected_value_cfs": 8654.325073242188
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 7892.5,
+      "corrected_value_cfs": 7594.940124511719
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 6477.5,
+      "corrected_value_cfs": 6289.031051635742
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-24",
+      "nwrfc_value_cfs": 9477.5,
+      "corrected_value_cfs": 9442.107749938965
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-25",
+      "nwrfc_value_cfs": 11975.0,
+      "corrected_value_cfs": 11945.219692230225
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 482,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-17T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4285.0,
+      "corrected_value_cfs": 4206.916216599193
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 5195.0,
+      "corrected_value_cfs": 5100.708490320583
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 7145.0,
+      "corrected_value_cfs": 6954.481522232358
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 8252.5,
+      "corrected_value_cfs": 8162.584007263184
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 8630.0,
+      "corrected_value_cfs": 8555.196990966797
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 6817.5,
+      "corrected_value_cfs": 6822.935466766357
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 5247.5,
+      "corrected_value_cfs": 5345.299514770508
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-24",
+      "nwrfc_value_cfs": 4775.0,
+      "corrected_value_cfs": 4921.388702392578
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 481,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-16T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4555.0,
+      "corrected_value_cfs": 4288.8456069426775
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4627.5,
+      "corrected_value_cfs": 4545.614149530523
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4930.0,
+      "corrected_value_cfs": 4834.268901610967
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 6622.5,
+      "corrected_value_cfs": 6439.675033569336
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 8762.5,
+      "corrected_value_cfs": 8689.22738647461
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 9207.5,
+      "corrected_value_cfs": 9191.988306999207
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 6730.0,
+      "corrected_value_cfs": 6782.954055786133
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-23",
+      "nwrfc_value_cfs": 5225.0,
+      "corrected_value_cfs": 5330.688270568848
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 480,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-15T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 5110.0,
+      "corrected_value_cfs": 4604.106143065601
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 5067.5,
+      "corrected_value_cfs": 4999.954055894395
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4525.0,
+      "corrected_value_cfs": 4454.842089116762
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 5220.0,
+      "corrected_value_cfs": 5054.57048034668
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 7160.0,
+      "corrected_value_cfs": 7051.660110473633
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 7440.0,
+      "corrected_value_cfs": 7419.833236694336
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 8975.0,
+      "corrected_value_cfs": 9025.285236358643
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-22",
+      "nwrfc_value_cfs": 7727.5,
+      "corrected_value_cfs": 7820.027885437012
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 479,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-14T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 3615.0,
+      "corrected_value_cfs": 3500.6106440412123
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 4397.5,
+      "corrected_value_cfs": 4314.155333486066
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4642.5,
+      "corrected_value_cfs": 4534.258163948963
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4005.0,
+      "corrected_value_cfs": 3873.3597106933594
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4600.0,
+      "corrected_value_cfs": 4487.420608520508
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 6407.5,
+      "corrected_value_cfs": 6353.307685852051
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 8315.0,
+      "corrected_value_cfs": 8330.421169757843
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 8137.5,
+      "corrected_value_cfs": 8154.233217716217
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 478,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-14T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 3615.0,
+      "corrected_value_cfs": 3500.6106440412123
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 4397.5,
+      "corrected_value_cfs": 4314.155333486066
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4642.5,
+      "corrected_value_cfs": 4534.258163948963
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4005.0,
+      "corrected_value_cfs": 3873.3597106933594
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4600.0,
+      "corrected_value_cfs": 4487.420608520508
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 6407.5,
+      "corrected_value_cfs": 6353.307685852051
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 8315.0,
+      "corrected_value_cfs": 8330.421169757843
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-21",
+      "nwrfc_value_cfs": 8137.5,
+      "corrected_value_cfs": 8154.233217716217
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 477,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-13T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 3485.0,
+      "corrected_value_cfs": 3488.3578068494553
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 3930.0,
+      "corrected_value_cfs": 3891.7264293846956
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 4347.5,
+      "corrected_value_cfs": 4260.525611748084
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4595.0,
+      "corrected_value_cfs": 4457.195663452148
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4185.0,
+      "corrected_value_cfs": 4032.7015380859375
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4657.5,
+      "corrected_value_cfs": 4563.995758056641
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 7925.0,
+      "corrected_value_cfs": 7910.937215328217
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 9590.0,
+      "corrected_value_cfs": 9583.624633073807
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 476,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-13T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 3485.0,
+      "corrected_value_cfs": 3488.3578068494553
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 3930.0,
+      "corrected_value_cfs": 3891.7264293846956
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 4347.5,
+      "corrected_value_cfs": 4260.525611748084
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4595.0,
+      "corrected_value_cfs": 4457.195663452148
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4185.0,
+      "corrected_value_cfs": 4032.7015380859375
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4657.5,
+      "corrected_value_cfs": 4563.995758056641
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 7925.0,
+      "corrected_value_cfs": 7910.937215328217
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-20",
+      "nwrfc_value_cfs": 9590.0,
+      "corrected_value_cfs": 9583.624633073807
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 475,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-12T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-12",
+      "nwrfc_value_cfs": 4230.0,
+      "corrected_value_cfs": 4225.052324905275
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 3827.5,
+      "corrected_value_cfs": 3811.359422435097
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 5205.0,
+      "corrected_value_cfs": 5160.3815969712905
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 5305.0,
+      "corrected_value_cfs": 5179.435607910156
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4970.0,
+      "corrected_value_cfs": 4847.198303222656
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4050.0,
+      "corrected_value_cfs": 3982.8404541015625
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4375.0,
+      "corrected_value_cfs": 4380.695760607719
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 8527.5,
+      "corrected_value_cfs": 8571.657051086426
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 474,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-12T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-12",
+      "nwrfc_value_cfs": 4230.0,
+      "corrected_value_cfs": 4225.052324905275
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 3827.5,
+      "corrected_value_cfs": 3811.359422435097
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 5205.0,
+      "corrected_value_cfs": 5160.3815969712905
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 5305.0,
+      "corrected_value_cfs": 5179.435607910156
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4970.0,
+      "corrected_value_cfs": 4847.198303222656
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4050.0,
+      "corrected_value_cfs": 3982.8404541015625
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4375.0,
+      "corrected_value_cfs": 4380.695760607719
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-19",
+      "nwrfc_value_cfs": 8527.5,
+      "corrected_value_cfs": 8571.657051086426
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 473,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-11T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-11",
+      "nwrfc_value_cfs": 4840.0,
+      "corrected_value_cfs": 4840.457464585239
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-12",
+      "nwrfc_value_cfs": 4877.5,
+      "corrected_value_cfs": 4891.920353538644
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 4452.5,
+      "corrected_value_cfs": 4478.012941006001
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 6352.5,
+      "corrected_value_cfs": 6240.427185058594
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 6457.5,
+      "corrected_value_cfs": 6391.775283813477
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 5715.0,
+      "corrected_value_cfs": 5764.665565490723
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4505.0,
+      "corrected_value_cfs": 4598.314598083496
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4607.5,
+      "corrected_value_cfs": 4738.98673248291
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 472,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-11T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-11",
+      "nwrfc_value_cfs": 4840.0,
+      "corrected_value_cfs": 4840.457464585239
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-12",
+      "nwrfc_value_cfs": 4877.5,
+      "corrected_value_cfs": 4891.920353538644
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 4452.5,
+      "corrected_value_cfs": 4478.012941006001
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 6352.5,
+      "corrected_value_cfs": 6240.427185058594
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 6457.5,
+      "corrected_value_cfs": 6391.775283813477
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 5715.0,
+      "corrected_value_cfs": 5764.665565490723
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4505.0,
+      "corrected_value_cfs": 4598.314598083496
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-18",
+      "nwrfc_value_cfs": 4607.5,
+      "corrected_value_cfs": 4738.98673248291
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 471,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-10T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-10",
+      "nwrfc_value_cfs": 4375.0,
+      "corrected_value_cfs": 3779.052193003972
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-11",
+      "nwrfc_value_cfs": 5475.0,
+      "corrected_value_cfs": 5441.186955977075
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-12",
+      "nwrfc_value_cfs": 5617.5,
+      "corrected_value_cfs": 5593.1959576463505
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 4515.0,
+      "corrected_value_cfs": 4338.6497802734375
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 5075.0,
+      "corrected_value_cfs": 5038.667427062988
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 5190.0,
+      "corrected_value_cfs": 5234.222888946533
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4937.5,
+      "corrected_value_cfs": 5003.268262863159
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4337.5,
+      "corrected_value_cfs": 4437.65901184082
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 470,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-10T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-10",
+      "nwrfc_value_cfs": 4375.0,
+      "corrected_value_cfs": 3779.052193003972
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-11",
+      "nwrfc_value_cfs": 5475.0,
+      "corrected_value_cfs": 5441.186955977075
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-12",
+      "nwrfc_value_cfs": 5617.5,
+      "corrected_value_cfs": 5593.1959576463505
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 4515.0,
+      "corrected_value_cfs": 4338.6497802734375
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 5075.0,
+      "corrected_value_cfs": 5038.667427062988
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 5190.0,
+      "corrected_value_cfs": 5234.222888946533
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4937.5,
+      "corrected_value_cfs": 5003.268262863159
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-17",
+      "nwrfc_value_cfs": 4337.5,
+      "corrected_value_cfs": 4437.65901184082
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "station": "CGMW1",
+  "run_id": 469,
+  "run_status": "partial",
+  "correction": "corrected",
+  "forecasts": [
+   {
+    "model_name": "selection",
+    "residual_type": "composite",
+    "is_general": false,
+    "artifact_id": 1133,
+    "artifact_hash": "0000000000000000000000000000000000000000000000000000000000000000",
+    "issued_at": "2026-12-09T00:00:00",
+    "predictions": [
+     {
+      "lead_day": 0,
+      "lead_date": "2026-12-09",
+      "nwrfc_value_cfs": 2780.0,
+      "corrected_value_cfs": 2050.506011526201
+     },
+     {
+      "lead_day": 1,
+      "lead_date": "2026-12-10",
+      "nwrfc_value_cfs": 3362.5,
+      "corrected_value_cfs": 3203.832466265446
+     },
+     {
+      "lead_day": 2,
+      "lead_date": "2026-12-11",
+      "nwrfc_value_cfs": 5097.5,
+      "corrected_value_cfs": 4817.202812281048
+     },
+     {
+      "lead_day": 3,
+      "lead_date": "2026-12-12",
+      "nwrfc_value_cfs": 5137.5,
+      "corrected_value_cfs": 4979.407943725586
+     },
+     {
+      "lead_day": 4,
+      "lead_date": "2026-12-13",
+      "nwrfc_value_cfs": 4237.5,
+      "corrected_value_cfs": 4204.247131347656
+     },
+     {
+      "lead_day": 5,
+      "lead_date": "2026-12-14",
+      "nwrfc_value_cfs": 4740.0,
+      "corrected_value_cfs": 4765.629199981689
+     },
+     {
+      "lead_day": 6,
+      "lead_date": "2026-12-15",
+      "nwrfc_value_cfs": 5022.5,
+      "corrected_value_cfs": 5057.394025802612
+     },
+     {
+      "lead_day": 7,
+      "lead_date": "2026-12-16",
+      "nwrfc_value_cfs": 4640.0,
+      "corrected_value_cfs": 4696.070362091064
+     }
+    ]
+   }
+  ]
+ }
+]
