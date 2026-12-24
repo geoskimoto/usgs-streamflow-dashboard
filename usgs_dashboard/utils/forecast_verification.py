@@ -35,6 +35,7 @@ LEAD_OFFSET = {"nwrfc": 0, "resid_cast": 0, "ecmwf_mamba": 1}
 LEAD_BUCKETS = ((1, 3), (4, 8))
 MIN_PAIRS = 5
 MIN_SKILL_DATES = 10
+BOOTSTRAP_BLOCK_DAYS = 3
 MIN_CALIBRATION_DATES = 30
 QUANTILE_COLUMNS = ("q05_cfs", "q25_cfs", "q50_cfs", "q75_cfs", "q95_cfs")
 
@@ -122,7 +123,7 @@ def normalize_resid_cast(payload: Iterable[Mapping]) -> list:
                 "forecast_cfs": float(p["corrected_value_cfs"]),
             }
             for p in variant.get("predictions") or []
-            if p.get("corrected_value_cfs") is not None
+            if p.get("corrected_value_cfs") is not None and not pd.isna(p["corrected_value_cfs"])
         ]
         runs.append({"issue_date": _to_date(variant["issued_at"]), "rows": rows})
     runs.sort(key=lambda r: r["issue_date"], reverse=True)
@@ -155,17 +156,23 @@ def normalize_mamba(bodies: Iterable[Mapping]) -> list:
             if not run or not run.get("is_current"):
                 continue
             issue_date = _to_date(run["issue_date"])
-            window_hour = run.get("window_start_utc_hour", basin.get("window_start_utc_hour")) or 0
+            # Window hour: the run's, else the basin's, else 0.
+            window_hour = run.get("window_start_utc_hour")
+            if window_hour is None:
+                window_hour = basin.get("window_start_utc_hour")
+            if window_hour is None:
+                window_hour = 0
             issued_at = run.get("issued_at")
-            if issued_at:
-                issued = pd.Timestamp(issued_at)
-                if issued.tzinfo is not None:
-                    issued = issued.tz_convert(timezone.utc).tz_localize(None)
-                if (issued - timedelta(hours=float(window_hour))).date() != issue_date:
-                    continue
+            if not issued_at:
+                continue  # cannot be shown not to be a late re-issue
+            issued = pd.Timestamp(issued_at)
+            if issued.tzinfo is not None:  # an offset is converted; a bare time is UTC
+                issued = issued.tz_convert(timezone.utc).tz_localize(None)
+            if (issued - timedelta(hours=float(window_hour))).date() != issue_date:
+                continue
             rows = []
             for lead in leads:
-                if lead.get("mean_cfs") is None:
+                if lead.get("mean_cfs") is None or pd.isna(lead["mean_cfs"]):
                     continue
                 row = {
                     "lead": int(lead["lead"]),
@@ -205,6 +212,7 @@ def build_pairs(
 
     records = []
     seen_issue_dates = set()
+    seen_cells = set()  # one pair per (valid date, lead); the first encountered wins
     for run in runs or []:
         issue_date = _to_date(run["issue_date"])
         if exclude_issue_before is not None and issue_date < _to_date(exclude_issue_before):
@@ -234,6 +242,9 @@ def build_pairs(
             forecast = r.get("forecast_cfs")
             if forecast is None or pd.isna(forecast):
                 continue
+            if (valid_date, lead) in seen_cells:
+                continue
+            seen_cells.add((valid_date, lead))
             record = {
                 "model": model,
                 "issue_date": issue_date,
@@ -340,15 +351,16 @@ def bucket_scores(pairs: pd.DataFrame, buckets: Sequence[Sequence[int]] = LEAD_B
     raw = _per_lead_raw(pairs)
     rows = []
     for bucket in buckets:
-        leads = tuple(int(l) for l in raw.index if bucket[0] <= l <= bucket[1])
+        # A lead enters the mean only with MIN_PAIRS pairs of its own: equal
+        # weighting would otherwise hand one stray pair a full lead's share.
+        leads = tuple(
+            int(l) for l in raw.index
+            if bucket[0] <= l <= bucket[1] and raw.loc[l, "n_pairs"] >= MIN_PAIRS
+        )
         sub = raw.loc[list(leads)] if leads else raw.iloc[0:0]
         n_pairs = int(sub["n_pairs"].sum()) if leads else 0
-        if leads:
-            in_bucket = pairs[(pairs["lead"] >= bucket[0]) & (pairs["lead"] <= bucket[1])]
-            n_dates = int(in_bucket["valid_date"].nunique())
-        else:
-            n_dates = 0
-        sufficient = n_pairs >= MIN_PAIRS
+        n_dates = int(pairs[pairs["lead"].isin(leads)]["valid_date"].nunique()) if leads else 0
+        sufficient = bool(leads)
         rows.append({
             "bucket": _bucket_label(bucket),
             "leads": leads,
@@ -434,6 +446,8 @@ def skill_scores(
     for bucket in buckets:
         label = _bucket_label(bucket)
         in_bucket = [c for c in cells if bucket[0] <= c[1] <= bucket[1]]
+        per_lead_n = pd.Series([c[1] for c in in_bucket]).value_counts() if in_bucket else {}
+        in_bucket = [c for c in in_bucket if per_lead_n[c[1]] >= MIN_PAIRS]
         dates = sorted({c[0] for c in in_bucket})
         leads = sorted({c[1] for c in in_bucket})
         n_pairs, n_dates = len(in_bucket), len(dates)
@@ -450,14 +464,20 @@ def skill_scores(
         ref_mae = float(_equal_weight_mae(ref_m)) if n_pairs else np.nan
         draws = None
         if n_pairs and n_dates:
-            draws = np.random.default_rng(seed).integers(0, n_dates, size=(n_boot, n_dates))
+            # Circular moving-block bootstrap over the sorted valid dates: errors
+            # on consecutive days are correlated, so single dates are not drawn.
+            n_blocks = -(-n_dates // BOOTSTRAP_BLOCK_DAYS)
+            starts = np.random.default_rng(seed).integers(0, n_dates, size=(n_boot, n_blocks))
+            draws = (
+                (starts[:, :, None] + np.arange(BOOTSTRAP_BLOCK_DAYS)[None, None, :]) % n_dates
+            ).reshape(n_boot, -1)[:, :n_dates]
 
         for model in scored:
             row = {"model": model, "bucket": label, "skill": np.nan, "ci_low": np.nan,
                    "ci_high": np.nan, "n_pairs": n_pairs, "n_dates": n_dates,
                    "status": "insufficient"}
             usable = (
-                n_pairs >= MIN_PAIRS and n_dates >= MIN_SKILL_DATES
+                n_pairs > 0 and n_dates >= MIN_SKILL_DATES
                 and np.isfinite(ref_mae) and ref_mae > 0
             )
             if usable:
