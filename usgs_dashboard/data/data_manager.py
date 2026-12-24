@@ -35,6 +35,15 @@ if _USE_BLENDED_FORECAST:
 # Product A ensemble adapter — imported unconditionally; it disables itself when
 # no API URL is configured.
 from resid_cast.ensemble_forecast_adapter import EnsembleForecastAdapter
+from resid_cast.recent_verification_client import RecentVerificationClient, SourceUnavailable
+from ..utils import forecast_verification as fv
+
+#: ARCHITECTURE.md 6.19 cutoff config. Read at call time so a test (or an
+#: operator) can point it elsewhere; a missing or unreadable file lists nothing.
+STAGE_GAUGES_PATH = os.path.join(
+    os.path.dirname(__file__), '..', '..', 'config', 'stage_as_discharge_gauges.json'
+)
+_RECENT_VERIFICATION_TTL = 3600.0
 
 logger = logging.getLogger(__name__)
 
@@ -131,6 +140,14 @@ class USGSDataManager:
             )
         except Exception as e:
             logger.warning(f"Product A ensemble adapter failed to initialise: {e}")
+
+        # Recent forecast verification (experimental). The client disables
+        # itself unless USE_RECENT_VERIFICATION is true and its API is configured.
+        self._recent_verification: Optional[Any] = None
+        try:
+            self._recent_verification = RecentVerificationClient()
+        except Exception as e:
+            logger.warning(f"Recent verification client failed to initialise: {type(e).__name__}")
 
         logger.info(f"✅ USGSDataManager initialized with DataOps adapter")
         logger.info(f"   Mode: {self.adapter.mode}")
@@ -1171,6 +1188,137 @@ class USGSDataManager:
         except Exception as e:
             logger.warning(f"Error getting blended forecast for {site_id}: {e}")
             return []
+
+    def recent_verification_enabled(self) -> bool:
+        """True when the recent forecast verification feature is switched on."""
+        client = getattr(self, '_recent_verification', None)
+        try:
+            return bool(client is not None and client.enabled())
+        except Exception:
+            return False
+
+    @staticmethod
+    def _stage_cutoff_for(nwrfc_id: Optional[str]):
+        """Issue-date cutoff for a gauge under ARCHITECTURE.md 6.19, or None."""
+        if not nwrfc_id:
+            return None
+        try:
+            import json
+            with open(STAGE_GAUGES_PATH) as f:
+                cfg = json.load(f)
+            listed = {str(x).upper() for x in (cfg.get('nwrfc_ids') or [])}
+            applies = cfg.get('apply_to_all') is True or str(nwrfc_id).upper() in listed
+            return datetime.strptime(cfg['cutoff_issue_date'], '%Y-%m-%d').date() if applies else None
+        except Exception:
+            return None
+
+    def get_recent_verification(self, site_id: str, agency: str = 'USGS', today=None) -> Dict[str, Any]:
+        """
+        Forecast/observed pairs and scores for the last 14 days at one gauge. Never raises.
+
+        Reads NWRFC, ResidCast and ECMWF-Mamba run history through
+        ``RecentVerificationClient`` and scores it with ``utils.forecast_verification``
+        (flows in cfs throughout). ``status`` is 'disabled', 'no_observations' or
+        'ok'; see docs/superpowers/plans/2026-12-24-recent-forecast-verification.md
+        section 4b for the 'ok' keys. One source failing never hides the others.
+
+        Cached per (site, agency, today) for an hour, and only when every source
+        answered -- a result holding an 'unavailable' model is recomputed on the
+        next call so a recovered service shows up at once.
+        """
+        if not self.recent_verification_enabled():
+            return {'status': 'disabled', 'site_id': site_id}
+        client = self._recent_verification
+
+        if today is None:
+            today = pd.Timestamp.now(tz='America/Los_Angeles').date()
+        elif isinstance(today, datetime):
+            today = today.date()
+
+        cache = self.__dict__.setdefault('_recent_verification_cache', {})
+        key = (str(site_id), agency, today)
+        now = time.monotonic()
+        hit = cache.get(key)
+        if hit and now - hit[0] < _RECENT_VERIFICATION_TTL:
+            return hit[1]
+
+        # Observations: one source for every model (daily means, cfs).
+        try:
+            frame = self.get_current_year_data(site_id, 'cfs')
+            if frame is None or frame.empty:
+                raise ValueError('empty')
+            dates = pd.to_datetime(frame['datetime'])
+            if dates.dt.tz is not None:
+                dates = dates.dt.tz_localize(None)
+            observed = pd.Series(
+                pd.to_numeric(frame['discharge'], errors='coerce').values, index=dates.dt.date
+            ).dropna()
+            observed = observed[~observed.index.duplicated(keep='first')]
+            if observed.empty:
+                raise ValueError('empty')
+        except Exception as exc:
+            logger.warning("Recent verification %s: no observations (%s)", site_id, type(exc).__name__)
+            return {'status': 'no_observations', 'site_id': site_id}
+
+        try:
+            nwrfc_id = client.nwrfc_id_for_site(site_id)
+        except Exception:
+            nwrfc_id = None
+        try:
+            ensemble = getattr(self, '_ensemble_forecast', None)
+            basin_key = ensemble.basin_key_for_site(site_id, agency=agency) if ensemble else None
+        except Exception:
+            basin_key = None
+        cutoff = self._stage_cutoff_for(nwrfc_id)
+
+        sources = {
+            'nwrfc': (nwrfc_id, client.fetch_nwrfc, fv.normalize_nwrfc, cutoff),
+            'resid_cast': (nwrfc_id, client.fetch_resid_cast, fv.normalize_resid_cast, cutoff),
+            'ecmwf_mamba': (basin_key, client.fetch_mamba, fv.normalize_mamba, None),
+        }
+        pairs, models = {}, {}
+        for model, (ident, fetch, normalize, exclude_before) in sources.items():
+            pairs[model] = fv.build_pairs(model, [], observed, today=today)
+            if not ident:
+                models[model] = {'status': 'not_applicable', 'newest_issue': None, 'n_pairs': 0}
+                continue
+            try:
+                frame_m = fv.build_pairs(
+                    model, normalize(fetch(ident)), observed,
+                    today=today, exclude_issue_before=exclude_before,
+                )
+            except Exception as exc:
+                # SourceUnavailable carries a safe message; anything else is logged by type only.
+                detail = str(exc) if isinstance(exc, SourceUnavailable) else type(exc).__name__
+                logger.warning("Recent verification %s: %s unavailable (%s)", site_id, model, detail)
+                models[model] = {'status': 'unavailable', 'newest_issue': None, 'n_pairs': 0}
+                continue
+            pairs[model] = frame_m
+            n = int(len(frame_m))
+            models[model] = {
+                'status': 'ok' if n else 'no_data',
+                'newest_issue': max(frame_m['issue_date']) if n else None,
+                'n_pairs': n,
+            }
+
+        try:
+            summary = fv.summarize(pairs, observed)
+        except Exception as exc:
+            logger.error("Recent verification %s: scoring failed (%s)", site_id, type(exc).__name__)
+            return {'status': 'no_observations', 'site_id': site_id}
+
+        from datetime import timezone as _tz
+        result = {
+            'status': 'ok', 'site_id': site_id, 'today': today,
+            'fetched_at': datetime.now(_tz.utc), 'observed': observed,
+            'pairs': pairs, 'summary': summary,
+            'stage_gauge': cutoff is not None, 'models': models,
+        }
+        if all(m['status'] != 'unavailable' for m in models.values()):
+            for k in [k for k, v in cache.items() if now - v[0] >= _RECENT_VERIFICATION_TTL]:
+                cache.pop(k, None)
+            cache[key] = (now, result)
+        return result
 
     def get_nwrfc_forecasts(self, site_id: str, num_runs: int = 5, display_unit: str = 'cfs') -> Optional[List[Dict]]:
         """Get NWRFC forecast runs. Respects USE_NWRFC_WEB_FORECASTS flag.
