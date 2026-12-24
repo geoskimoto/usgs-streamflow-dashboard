@@ -32,77 +32,101 @@ HTTP calls, cached. Nothing here is sized for public traffic.
 
 ## 3. Requirements
 
-Definitions used below. A **pair** is one (model, issue date, valid date,
-forecast cfs, observed cfs). **Lead day** = valid date − issue date in calendar
-days, with the issue date taken as the Pacific calendar day; it is recomputed
-here for every source, never read from a source's own lead field. The **common
-leads** are 1–8.
+Revised 2026-12-24 after the hydrology review (step 0). The first draft defined
+lead as valid date − issue date for every source; live data showed that would
+pair Mamba's run against an NWRFC run issued about a day later.
+
+Definitions. A **pair** is one (model, issue date, valid date, lead, forecast
+cfs, observed cfs). **Lead** is each source's own lead number, which must equal
+valid date − issue date + offset, with offset 0 for NWRFC and ResidCast and 1 for
+ECMWF-Mamba (its lead 1 is valid on its issue date). The **common leads** are
+1–8. Dates are each source's own gage-local calendar dates; nothing is
+reconverted to Pacific. A **cell** is one (valid date, lead).
 
 Pairs
 - **R1** For a gauge, pairs are built for each available model among NWRFC,
   ResidCast and ECMWF-Mamba, for valid dates in the last 14 complete days.
 - **R2** Only leads 1–8 are used. Lead 0 and leads above 8 never enter any line,
   band or score.
-- **R3** The current local day and any day without a daily-mean observation are
+- **R3** A run whose stated lead does not equal valid date − issue date + the
+  source's offset is rejected whole and the rejection is logged.
+- **R4** The current local day and any day without a daily-mean observation are
   excluded. A forecast with no observation yet is never scored.
-- **R4** ECMWF-Mamba uses its **mean** series for every line and score in this
-  feature. q50 is not substituted. Quantiles are used only for coverage (R14).
-- **R5** A superseded Mamba run is never used; only the current run per issue date.
-- **R6** A ResidCast run whose `correction` is not `corrected` contributes no
-  ResidCast pairs for that issue date (it is raw NWRFC, not a correction).
-- **R7** Forecast and observed values are compared in cfs; display follows the
+- **R5** ECMWF-Mamba uses its **mean** series for every line and score. q50 is
+  not substituted. Quantiles are used only for coverage (R16).
+- **R6** Only the current Mamba run per issue date is used, and a current run
+  whose `issued_at` local date differs from its issue date (a late re-issue)
+  contributes no pairs.
+- **R7** A ResidCast run whose `correction` is not `corrected` contributes no
+  ResidCast pairs for that issue date.
+- **R8** For a gauge on the stage-as-discharge list (ARCHITECTURE.md §6.19),
+  NWRFC and ResidCast pairs with an issue date before 2026-12-18 are excluded,
+  and the tab says so.
+- **R9** Forecast and observed values are compared in cfs; display follows the
   existing cfs/cms toggle through the existing unit helpers.
 
 Comparison sample
-- **R8** Any score that compares models is computed on the **matched sample**:
-  the (valid date, lead) cells for which every compared model has a pair. A model
-  missing a run does not get an easier or harder set than the others.
-- **R9** Every score is shown with its n. A score with n below a configured
-  minimum (default 5) is shown as "insufficient data", not as a number.
-- **R10** Scores are computed from pairs. No score is ever computed from the
-  flattened line of R16.
+- **R10** Any score that compares models is computed on the **matched sample**:
+  the cells for which every compared model has a pair.
+- **R11** Every score is shown with its number of pairs and number of distinct
+  valid dates. A score with fewer than 5 pairs reads "insufficient data".
+- **R12** Scores are computed from pairs. No score is ever computed from the
+  flattened line of R18.
 
 Scores (tab)
-- **R11** Per model and per lead 1–8: bias (mean of forecast − observed, cfs),
-  percent bias, MAE and RMSE.
-- **R12** Per model and lead bucket (1–3, 4–8): the R11 metrics plus MAE skill
-  against persistence (last observation available before the issue date, held
-  flat) and MAE skill against NWRFC. Skill = 1 − MAE_model / MAE_reference.
-- **R13** An error grid per model: issue date × lead, value = signed percent
-  error, on a diverging colour scale centred on zero, with unscored cells
-  visibly empty rather than zero.
-- **R14** For ECMWF-Mamba only: the share of observations inside q25–q75 and
-  inside q05–q95, per lead bucket, with n and the nominal 50% / 90% beside them.
-- **R15** NSE, KGE and R² are **not** reported in this feature. The tab says
-  why (sample too small) and links to the verification app for them.
+- **R13** Per model and per lead 1–8: bias (mean of forecast − observed, cfs),
+  percent bias = 100·Σ(f−o)/Σo (positive = over-forecast, stated in the UI,
+  "n/a" when Σo ≤ 0), MAE and RMSE.
+- **R14** Per model and lead bucket (1–3, 4–8), leads weighted equally: MAE is
+  the mean of per-lead MAE, RMSE the root of the mean of per-lead MSE, bias the
+  mean of per-lead bias. The leads actually included are listed.
+- **R15** Per model and lead bucket, MAE skill against persistence and against
+  NWRFC: skill = 1 − MAE_model / MAE_reference, from the R14 means.
+  - Persistence for a cell is the observation on (the lead-1 valid date of that
+    run − 2 days), held flat, identical for every model. If that observation is
+    missing the cell is dropped from skill for all models; no other day is
+    substituted.
+  - Skill reads "insufficient data" with fewer than 10 distinct valid dates or
+    when the reference MAE is 0.
+  - Skill carries a 90% interval from a seeded bootstrap that resamples valid
+    dates, keeping all leads and models of a date together. If the interval
+    spans 0 the display reads "not distinguishable".
+- **R16** For ECMWF-Mamba only, per lead bucket: "k of n pairs over d valid
+  dates" inside q25–q75 and inside q05–q95, with the nominal 50% / 90%, plus the
+  shares below q05 and above q95. No pass/fail colour; captioned "too few dates
+  to judge calibration" below 30 valid dates.
+- **R17** An error grid per model: issue date × lead, value = signed percent
+  error. Diverging scale centred on zero and clamped at ±100%; hover shows the
+  true percent and the cfs error. Cells with no pair, or with observed ≤ 0, are
+  visibly empty rather than zero. NSE, KGE and R² are not reported; the tab says
+  why and links to the verification app.
 
 Plot overlay
-- **R16** A "Recent performance" control, default off, adds for each available
+- **R18** A "Recent performance" control, default off, adds for each available
   model a line over the last 14 complete days: for each valid date, the mean of
-  that model's forecasts at leads 1–8.
-- **R17** With the overlay on, the selected model also shows a band: for each
+  that model's forecasts over the leads that **every drawn model** has for that
+  date.
+- **R19** With the overlay on, the selected model also shows a band: for each
   valid date, the min and max of its forecasts at leads 1–8. One band at a time.
-- **R18** A valid date with fewer than 8 leads available still draws, and its
-  hover text states how many leads it is built from.
-- **R19** Overlay traces are drawn at render time by the forecast-layer path and
+- **R20** Hover text on the line states how many leads each point is built from.
+- **R21** Overlay traces are drawn at render time by the forecast-layer path and
   are never written to the plot cache or a hover PNG.
-- **R20** Overlay colours come from theme tokens and stay distinct from the
+- **R22** Overlay colours come from theme tokens and stay distinct from the
   existing forecast traces in light and dark themes.
 
 Tab and failure
-- **R21** The detail panel has two tabs, "Period of record" and "Forecast
+- **R23** The detail panel has two tabs, "Period of record" and "Forecast
   verification". Nothing for the verification tab is fetched until it is opened.
   Existing period-of-record behaviour and component ids are unchanged.
-- **R22** A gauge with only one model shows that model's scores and states that
+- **R24** A gauge with only one model shows that model's scores and states that
   no comparison is available. A gauge with none shows a plain "no forecasts are
   verified for this gauge" message.
-- **R23** If a forecast service is unreachable, the tab still renders the models
+- **R25** If a forecast service is unreachable, the tab still renders the models
   that did load and names the one that did not. If observations are unavailable
   the tab shows a single friendly message and no scores.
-- **R24** A gauge on the known stage-as-discharge list (ARCHITECTURE.md §6.19)
-  shows a warning that NWRFC and ResidCast values there are unreliable.
-- **R25** Results for a gauge are cached for at most one hour and the tab shows
-  the newest issue date each model's scores include.
+- **R26** Results for a gauge are cached for at most one hour. The tab shows the
+  newest issue date each model's scores include, labels observations as
+  provisional, and states that Mamba's lead 1 is issued during its valid day.
 
 ## 4. Design
 
@@ -144,7 +168,7 @@ into the verification service behind one endpoint (section 11, Q4).
 
 History depth: 14 valid days at lead 8 needs 22 issue dates. NWRFC has 14 runs,
 ResidCast 20, Mamba starts 2026-12-14. Early cells will be empty and fill in as
-archives deepen; R8, R9 and R18 make that visible rather than misleading.
+archives deepen; R10, R11 and R20 make that visible rather than misleading.
 
 ## 5. Integration impact
 
@@ -177,9 +201,9 @@ process's in-memory cache.
 Tests are written first by the `test-writer` agent from section 3, before any
 implementation, and are not edited by the implementer.
 
-- **Unit** (`tests/test_forecast_verification.py`): R1–R15 on hand-built pairs
+- **Unit** (`tests/test_forecast_verification.py`): R1–R17 on hand-built pairs
   with known answers, including a case where the flattened line has zero error
-  while per-lead MAE does not (pins R10).
+  while per-lead MAE does not (pins R12).
 - **Property** (hypothesis): matched-sample scores are invariant to adding a
   cell only one model has; bias of a forecast equal to observed is zero; scaling
   both series scales MAE and leaves percent bias unchanged; n never exceeds
@@ -187,7 +211,7 @@ implementation, and are not edited by the implementer.
 - **Adapter** (`tests/test_verification_adapter.py`): mocked HTTP, timeouts,
   401, malformed bodies.
 - **Integration**: `get_recent_verification` with all three sources mocked,
-  one source failing, observations failing (R22, R23, R25).
+  one source failing, observations failing (R24, R25, R26).
 - **Viz/layout**: overlay off by default, traces absent from the cached base
   figure (extends `test_plot_cache_render_time_forecasts.py` expectations in a
   new file), tab ids present, existing ids unchanged (`test_layout_ids.py`).
@@ -241,7 +265,7 @@ on in the deployed `.env`. Rollback is setting the flag to false and restarting
 - **Q5 Which ResidCast variant.** Stations can carry several models. Default:
   the one the service's selection mode serves; others ignored.
 - **Risk: small samples.** Fourteen days at one gauge is one weather regime.
-  Mitigated by n on every number, no "winner" label, and R15.
+  Mitigated by n on every number, no "winner" label, and no NSE/KGE at this sample size.
 - **Risk: day boundaries.** Three conventions share one column upstream. A
   one-day misalignment would look like a lead-dependent bias. Step 0 review.
 - **Risk: thin early history.** Mamba has about ten issue dates today, so long
