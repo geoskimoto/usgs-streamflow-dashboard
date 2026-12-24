@@ -61,7 +61,9 @@ Pairs
   ResidCast pairs for that issue date.
 - **R8** For a gauge on the stage-as-discharge list (ARCHITECTURE.md §6.19),
   NWRFC and ResidCast pairs with an issue date before 2026-12-18 are excluded,
-  and the tab says so.
+  and the tab says so. Decided by the owner 2026-12-24: because the list of
+  affected gauges is not available, the cutoff is applied to **every** gauge
+  that has an NWRFC id (`apply_to_all`), until the window has aged past it.
 - **R9** Forecast and observed values are compared in cfs; display follows the
   existing cfs/cms toggle through the existing unit helpers.
 
@@ -297,7 +299,10 @@ observations (columns `datetime`, `discharge`). Result keys:
   `{"cutoff_issue_date": "2026-12-18", "nwrfc_ids": […]}`. For a listed gauge,
   `stage_gauge` is true and nwrfc and resid_cast pairs are built with
   `exclude_issue_before` = the cutoff; ecmwf_mamba is unaffected. A missing or
-  unreadable file means no gauge is listed.
+  unreadable file means no gauge is listed. If the file has `"apply_to_all":
+  true`, every gauge with an NWRFC id is treated as listed (gauges without one
+  are not: they have no nwrfc or resid_cast pairs to exclude). The shipped file
+  sets `apply_to_all` true with an empty `nwrfc_ids`.
 - Only `"ok"` results are cached, per (site_id, agency), for 3600 s
   (`time.monotonic`), so a second call inside the hour makes no HTTP request.
 

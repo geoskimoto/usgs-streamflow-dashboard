@@ -1,0 +1,6 @@
+{
+  "_comment": "ARCHITECTURE.md 6.19: NWRFC forecasts written before the cutoff stored stage x1000 as discharge at 30 gauges. The gauge list was not available when this was written, so the cutoff applies to every gauge with an NWRFC id. Safe to set apply_to_all false (or delete this file) once the 14-day verification window no longer reaches the cutoff (after about 2027-01-02).",
+  "cutoff_issue_date": "2026-12-18",
+  "apply_to_all": true,
+  "nwrfc_ids": []
+}
