@@ -243,3 +243,93 @@ def test_p5_r15_skill_is_zero_when_forecasts_equal_persistence(fv, obs_values, m
                      model, "1-3")
     assert row is not None
     assert row["skill"] == pytest.approx(0.0, abs=1e-9)
+
+
+# ===========================================================================
+# Section 4d amendments (added after the independent mutation evaluation)
+#   P6 (A1)  build_pairs is unchanged by repeating runs or rows; the first wins
+#   P7 (A2)  a bucket is the equal-weight mean of exactly the leads with >= 5 pairs
+#   P8 (A4)  errors with period 3 along the dates give a degenerate interval
+# ===========================================================================
+
+def _forecast_by_cell(df):
+    return {(_as_date(v), int(l)): float(f)
+            for v, l, f in zip(df["valid_date"], df["lead"], df["forecast_cfs"])}
+
+
+# -- P6 ----------------------------------------------------------------------
+
+@PROPERTY_SETTINGS
+@given(data=runs_and_observed(), shift=st.floats(min_value=1.0, max_value=1.0e4))
+def test_p6_a1_repeated_runs_and_rows_never_change_the_pairs(fv, data, shift):
+    model, runs, observed = data
+    base = fv.build_pairs(model, runs, observed, today=TODAY, window_days=WINDOW_DAYS)
+    # every run again, after the originals, with every forecast shifted
+    later = [{"issue_date": r["issue_date"],
+              "rows": [dict(row, forecast_cfs=row["forecast_cfs"] + shift) for row in r["rows"]]}
+             for r in runs]
+    # every row again inside its own run, after the originals, shifted
+    doubled = [{"issue_date": r["issue_date"],
+                "rows": list(r["rows"]) + [dict(row, forecast_cfs=row["forecast_cfs"] + shift)
+                                           for row in r["rows"]]}
+               for r in runs]
+    for variant in (runs + later, doubled, doubled + later):
+        got = fv.build_pairs(model, variant, observed, today=TODAY, window_days=WINDOW_DAYS)
+        assert len(got) == len(base)                              # one pair per cell
+        assert _forecast_by_cell(got) == _forecast_by_cell(base)  # the first one
+
+
+# -- P7 ----------------------------------------------------------------------
+
+@PROPERTY_SETTINGS
+@given(cells=pair_cells(), model=st.sampled_from(MODELS))
+def test_p7_a2_bucket_is_the_equal_weight_mean_of_leads_with_five_pairs(fv, cells, model):
+    bucket = fv.bucket_scores(_pairs(model, cells))
+    errors = {}
+    dates = {}
+    for v, lead, f, o in cells:
+        errors.setdefault(lead, []).append(f - o)
+        dates.setdefault(lead, set()).add(v)
+    for label, lo, hi in (("1-3", 1, 3), ("4-8", 4, 8)):
+        entered = tuple(l for l in range(lo, hi + 1) if len(errors.get(l, ())) >= 5)
+        row = bucket.loc[label] if label in bucket.index else None
+        if not entered:
+            assert row is None or (not bool(row["sufficient"]) and int(row["n_pairs"]) == 0)
+            continue
+        assert row is not None and bool(row["sufficient"])
+        assert tuple(int(l) for l in row["leads"]) == entered
+        assert int(row["n_pairs"]) == sum(len(errors[l]) for l in entered)
+        assert int(row["n_dates"]) == len(set().union(*(dates[l] for l in entered)))
+        mae = np.mean([np.mean(np.abs(errors[l])) for l in entered])
+        mse = np.mean([np.mean(np.square(errors[l])) for l in entered])
+        bias = np.mean([np.mean(errors[l]) for l in entered])
+        assert float(row["mae_cfs"]) == pytest.approx(mae, rel=1e-7, abs=1e-6)
+        assert float(row["rmse_cfs"]) == pytest.approx(np.sqrt(mse), rel=1e-7, abs=1e-6)
+        assert float(row["bias_cfs"]) == pytest.approx(bias, rel=1e-7, abs=1e-6)
+
+
+# -- P8 ----------------------------------------------------------------------
+
+@PROPERTY_SETTINGS
+@given(errs=st.tuples(error_cfs, error_cfs, error_cfs), n_blocks=st.integers(4, 6),
+       seed=st.integers(0, 2 ** 16), model=st.sampled_from(MODELS))
+def test_p8_a4_period_three_errors_give_a_degenerate_interval(fv, errs, n_blocks, seed, model):
+    # Observed rises 10 cfs a day, so the persistence error at lead 1 is exactly 20
+    # cfs on every date (reference day is valid - 2). The model's lead-1 errors
+    # repeat with period 3 along n = 3 * n_blocks consecutive valid dates. Every
+    # circular block of BOOTSTRAP_BLOCK_DAYS = 3 dates holds each error once, so
+    # every replicate has the same MAE and the interval collapses onto the point
+    # skill, whatever the seed. No single-date bootstrap has this property unless
+    # the three magnitudes are equal.
+    n = 3 * n_blocks
+    observed = pd.Series({day(k): 1000.0 - 10.0 * k for k in range(0, 41)}, dtype=float)
+    cells = [(day(n - i), 1, observed[day(n - i)] + errs[i % 3], observed[day(n - i)])
+             for i in range(n)]
+    expected = 1.0 - float(np.mean(np.abs(errs))) / 20.0
+    row = _skill_row(fv.skill_scores({model: _pairs(model, cells)}, observed, "persistence",
+                                     n_boot=40, seed=seed), model, "1-3")
+    assert row is not None
+    assert int(row["n_dates"]) == n
+    assert row["skill"] == pytest.approx(expected, rel=1e-9, abs=1e-9)
+    assert row["ci_low"] == pytest.approx(expected, rel=1e-9, abs=1e-9)
+    assert row["ci_high"] == pytest.approx(expected, rel=1e-9, abs=1e-9)

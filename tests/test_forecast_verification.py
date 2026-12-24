@@ -743,26 +743,29 @@ class TestBucketScores:
         assert tuple(b.loc["4-8", "leads"]) == (4,)
 
     def test_r11_bucket_with_fewer_than_five_pairs_is_insufficient(self, fv):
+        # AMENDED 4d-A2: n_pairs counts only the leads that entered the bucket (a lead
+        # needs >= MIN_PAIRS pairs). Neither lead enters, so n_pairs is 0 (was 4).
         # 2 + 2 = 4 pairs in bucket 1-3
         cells = _lead_cells(1, [10, 10]) + _lead_cells(2, [20, 20])
         r = fv.bucket_scores(_pairs("nwrfc", cells)).loc["1-3"]
-        assert int(r["n_pairs"]) == 4
+        assert int(r["n_pairs"]) == 0
         assert bool(r["sufficient"]) is False
         for col in ("bias_cfs", "mae_cfs", "rmse_cfs"):
             assert _nan(r[col]), col
 
-    def test_r11_r14_bucket_sufficiency_counts_the_buckets_pairs(self, fv):
-        # SPEC QUESTION: R11 gates "a score with fewer than 5 pairs" and 4a leaves out
-        # of a bucket only "a lead with no pairs". Reading used here: the bucket is
-        # sufficient when the bucket as a whole has >= 5 pairs, and a lead with 1-4
-        # pairs still enters the equal-weight mean with its own MAE.
-        #   lead 1: 3 pairs, error 10 ; lead 2: 3 pairs, error 30 -> n=6, MAE (10+30)/2 = 20
+    def test_r11_r14_bucket_sufficiency_needs_a_lead_with_five_pairs(self, fv):
+        # AMENDED 4d-A2 (was test_r11_r14_bucket_sufficiency_counts_the_buckets_pairs,
+        # which pinned the opposite reading of a SPEC QUESTION that A2 has now
+        # answered): a lead enters a bucket only with >= MIN_PAIRS pairs, and the
+        # bucket is sufficient only if at least one lead entered. Six pairs in the
+        # bucket are not enough when no single lead has five.
+        #   lead 1: 3 pairs, error 10 ; lead 2: 3 pairs, error 30 -> no lead enters
         cells = _lead_cells(1, [10] * 3) + _lead_cells(2, [30] * 3)
         r = fv.bucket_scores(_pairs("nwrfc", cells)).loc["1-3"]
-        assert int(r["n_pairs"]) == 6
-        assert bool(r["sufficient"]) is True
-        assert tuple(int(l) for l in r["leads"]) == (1, 2)
-        assert r["mae_cfs"] == pytest.approx(20.0)
+        assert int(r["n_pairs"]) == 0
+        assert bool(r["sufficient"]) is False
+        assert tuple(int(l) for l in r["leads"]) == ()
+        assert _nan(r["mae_cfs"])
 
     def test_r14_custom_buckets_argument(self, fv):
         # one bucket 1-8 over the unequal case: MAE (10+40)/2 = 25
@@ -1003,9 +1006,13 @@ class TestSkillScores:
     def _mixed(self):
         # lead 1, 12 dates. Model error 5 on ten dates and 80 on two (i = 3 and 8).
         #   MAE = (10*5 + 2*80)/12 = 17.5 ; persistence MAE 20 -> skill = 0.125
-        # Resampling dates: with k bad dates drawn, skill = 0.75 - 0.3125 k. k = 0 has
-        # probability (10/12)^12 = 0.11 and k >= 4 has 0.13, so the 5th and 95th
-        # percentiles sit near -0.5 and +0.75: the interval spans 0.
+        # AMENDED 4d-A4 (comment only; the assertions of the tests using this case hold
+        # for the block bootstrap unchanged). Resampling 4 circular 3-day blocks: with
+        # k bad dates drawn, skill = 0.75 - 0.3125 k. Six of the twelve block starts
+        # (1, 2, 3 and 6, 7, 8) hold exactly one bad date, so k ~ Binomial(4, 1/2):
+        # k = 0 and k = 4 each have probability 1/16 = 0.0625 and k <= 1, k >= 3 each
+        # 0.3125. The 5th percentile is therefore -0.5 or -0.1875 and the 95th +0.75
+        # or +0.4375, whatever the seed: the interval spans 0.
         return _ramp_pairs("nwrfc", {1: lambda i: 80.0 if i in (3, 8) else 5.0})
 
     def test_r15_not_distinguishable_when_the_interval_spans_zero(self, fv):
@@ -1590,10 +1597,11 @@ class TestRecordedResidCastPayload:
             assert (_as_date(r.valid_date) - _as_date(r.issue_date)).days == int(r.lead)
 
     def test_duplicate_recorded_runs_do_not_double_count_a_cell(self, fv, payload):
-        # SPEC QUESTION: the payload holds two runs for each of 2026-12-10..12-14 (same
-        # issued_at date, identical values). The plan does not say which is kept. A cell
-        # is one (valid date, lead), so the reading used is: at most one ResidCast pair
-        # per cell, whichever duplicate is chosen.
+        # AMENDED 4d-A1 (comment only): the payload holds two runs for each of
+        # 2026-12-10..12-14 (same issued_at date, identical values). A1 now states the
+        # rule this test assumed: at most one pair per (valid date, lead), first
+        # encountered wins. The recorded duplicates carry identical values, so "first
+        # wins" itself is pinned in TestAmendmentA1OnePairPerCell.
         obs = _const_obs(date(2026, 12, 1), date(2026, 12, 23))
         pairs = fv.build_pairs("resid_cast", fv.normalize_resid_cast(payload), obs,
                                today=FIXTURE_TODAY)
@@ -1763,3 +1771,846 @@ class TestRecordedNwrfcPayload:
         # run dates 12-18 .. 12-22 carry 5+4+3+2+1 = 15 rows
         assert len(pairs) == 15
         assert {_as_date(d) for d in pairs["issue_date"]} == {date(2026, 12, d) for d in range(18, 23)}
+
+
+# ===========================================================================
+# Section 4d amendments (A1-A4, A6-A8), added after the independent mutation
+# evaluation. A5 is UI wording and is not tested here. Where 4d conflicts with
+# sections 3 / 4a, 4d wins. Expected numbers are again computed by hand.
+# ===========================================================================
+
+class TestAmendmentConstants:
+    def test_a4_bootstrap_block_days_is_three(self, fv):
+        assert fv.BOOTSTRAP_BLOCK_DAYS == 3
+
+
+# ---------------------------------------------------------------------------
+# A1: one pair per (valid date, lead), first encountered wins
+# ---------------------------------------------------------------------------
+
+def _forecast_by_cell(pairs):
+    return {c: float(r.forecast_cfs) for c, r in _by_cell(pairs).items()}
+
+
+class TestAmendmentA1OnePairPerCell:
+    @pytest.mark.parametrize("position", ["adjacent", "last"])
+    def test_a1_duplicate_row_inside_a_run_keeps_the_first(self, fv, position):
+        run = _run("nwrfc", day(6), {1: 300.0, 2: 310.0})        # valid day(5), day(4)
+        dup = dict(run["rows"][0], forecast_cfs=999.0)           # a second lead-1 row
+        run["rows"].insert(1 if position == "adjacent" else 2, dup)
+        pairs = fv.build_pairs("nwrfc", [run], _full_obs(), today=TODAY)
+        assert len(pairs) == 2
+        assert _forecast_by_cell(pairs) == {(day(5), 1): 300.0, (day(4), 2): 310.0}
+
+    @pytest.mark.parametrize("model", ["nwrfc", "resid_cast", "ecmwf_mamba"])
+    def test_a1_two_runs_with_the_same_issue_date_keep_the_first_listed(self, fv, model):
+        a = _run(model, day(6), {1: 300.0, 2: 310.0})
+        b = _run(model, day(6), {1: 900.0, 2: 910.0})
+        v1, v2 = a["rows"][0]["valid_date"], a["rows"][1]["valid_date"]
+        ab = fv.build_pairs(model, [a, b], _full_obs(), today=TODAY)
+        ba = fv.build_pairs(model, [b, a], _full_obs(), today=TODAY)
+        assert len(ab) == 2 and len(ba) == 2
+        assert _forecast_by_cell(ab) == {(v1, 1): 300.0, (v2, 2): 310.0}
+        assert _forecast_by_cell(ba) == {(v1, 1): 900.0, (v2, 2): 910.0}
+
+    def test_a1_same_issue_date_runs_with_different_leads_never_duplicate_a_cell(self, fv):
+        # SPEC QUESTION: A1 keeps "the first encountered" per cell. When the second
+        # run of an issue date carries a lead the first run lacks (lead 3 here), A1
+        # does not say whether that cell is filled from the second run or the whole
+        # second run is ignored. Only the unambiguous part is pinned: leads 1 and 2
+        # come from the first run, there is one pair per cell, and lead 3, if
+        # present, is the second run's value.
+        a = _run("nwrfc", day(6), {1: 300.0, 2: 310.0})
+        b = _run("nwrfc", day(6), {1: 900.0, 2: 910.0, 3: 920.0})
+        pairs = fv.build_pairs("nwrfc", [a, b], _full_obs(), today=TODAY)
+        got = _forecast_by_cell(pairs)
+        assert len(pairs) == len(got)
+        assert got[(day(5), 1)] == 300.0 and got[(day(4), 2)] == 310.0
+        assert set(got) <= {(day(5), 1), (day(4), 2), (day(3), 3)}
+        assert got.get((day(3), 3), 920.0) == 920.0
+
+    def test_a1_a_rejected_first_run_does_not_shadow_a_good_run_of_the_same_date(self, fv):
+        # SPEC QUESTION: A1 says the first encountered pair wins; a run rejected under
+        # R3 produces no pairs, so it is read as not "encountered" for A1. The good
+        # run of the same issue date therefore still pairs.
+        bad = _run("nwrfc", day(6), {1: 900.0, 2: 910.0}, shift=1)
+        good = _run("nwrfc", day(6), {1: 300.0, 2: 310.0})
+        pairs = fv.build_pairs("nwrfc", [bad, good], _full_obs(), today=TODAY)
+        assert _forecast_by_cell(pairs) == {(day(5), 1): 300.0, (day(4), 2): 310.0}
+
+    # -- duplicated NWRFC bodies, the case that made skill_scores raise --------
+
+    @staticmethod
+    def _bodies(error_cfs=5.0):
+        # 14 runs issued day(15)..day(2), leads 1..3, forecast = ramp(valid) + error.
+        #   lead 1 valid day(14)..day(1) -> 14 pairs ; lead 2 day(13)..day(1) -> 13 ;
+        #   lead 3 day(12)..day(1) -> 12 ; 39 cells over 14 valid dates.
+        return [_nwrfc_body(day(k), {l: _ramp(day(k) + timedelta(days=l)) + error_cfs
+                                     for l in (1, 2, 3)}) for k in range(15, 1, -1)]
+
+    @pytest.mark.parametrize("arrange", ["appended", "interleaved", "tripled"])
+    def test_a1_duplicated_nwrfc_bodies_give_one_pair_per_cell(self, fv, arrange):
+        bodies = self._bodies()
+        dup = {"appended": bodies + bodies,
+               "interleaved": [b for body in bodies for b in (body, body)],
+               "tripled": bodies * 3}[arrange]
+        once = fv.build_pairs("nwrfc", fv.normalize_nwrfc(bodies), _ramp_obs(), today=TODAY)
+        twice = fv.build_pairs("nwrfc", fv.normalize_nwrfc(dup), _ramp_obs(), today=TODAY)
+        assert len(once) == 39
+        assert len(twice) == 39
+        assert _forecast_by_cell(twice) == _forecast_by_cell(once)
+
+    def test_a1_first_of_two_nwrfc_bodies_for_a_run_date_wins(self, fv):
+        # SPEC QUESTION: normalize_nwrfc returns runs "newest first"; two bodies with
+        # the same run date tie. Reading used: the tie keeps the order the bodies were
+        # given in (a stable sort), so the first body's values win under A1.
+        first, second = self._bodies(5.0), self._bodies(700.0)
+        pairs = fv.build_pairs("nwrfc", fv.normalize_nwrfc(first + second), _ramp_obs(),
+                               today=TODAY)
+        assert len(pairs) == 39
+        assert np.allclose(pairs["forecast_cfs"] - pairs["observed_cfs"], 5.0)
+
+    def test_a1_skill_scores_does_not_raise_on_duplicated_nwrfc_bodies(self, fv):
+        bodies = self._bodies(5.0)
+        obs = _ramp_obs()
+        nw = fv.build_pairs("nwrfc", fv.normalize_nwrfc(bodies + bodies), obs, today=TODAY)
+        rc_runs = [_run("resid_cast", day(k), {l: _ramp(day(k) + timedelta(days=l)) + 2.0
+                                               for l in (1, 2, 3)}) for k in range(15, 1, -1)]
+        rc = fv.build_pairs("resid_cast", rc_runs + rc_runs, obs, today=TODAY)
+        # persistence errors at leads 1, 2, 3 are 20, 30, 40 -> bucket MAE 30
+        #   nwrfc error 5 -> 1 - 5/30 = 0.8333 ; resid_cast error 2 -> 1 - 2/30 = 0.9333
+        #   against NWRFC: 1 - 2/5 = 0.6
+        pers = fv.skill_scores({"nwrfc": nw, "resid_cast": rc}, obs, "persistence",
+                               n_boot=50, seed=0)
+        rn, rr = _skill_row(pers, "nwrfc", "1-3"), _skill_row(pers, "resid_cast", "1-3")
+        assert rn["skill"] == pytest.approx(1.0 - 5.0 / 30.0)
+        assert rr["skill"] == pytest.approx(1.0 - 2.0 / 30.0)
+        assert (int(rn["n_pairs"]), int(rn["n_dates"])) == (39, 14)
+        vs = fv.skill_scores({"nwrfc": nw, "resid_cast": rc}, obs, "nwrfc", n_boot=50, seed=0)
+        r = _skill_row(vs, "resid_cast", "1-3")
+        assert r["skill"] == pytest.approx(0.6)
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (39, 14)
+        assert r["status"] == "ok"
+
+    def test_a1_scores_from_duplicated_bodies_equal_scores_from_single_bodies(self, fv):
+        bodies = self._bodies(5.0)
+        once = fv.build_pairs("nwrfc", fv.normalize_nwrfc(bodies), _ramp_obs(), today=TODAY)
+        twice = fv.build_pairs("nwrfc", fv.normalize_nwrfc(bodies + bodies), _ramp_obs(),
+                               today=TODAY)
+        a, b = fv.lead_scores(once), fv.lead_scores(twice)
+        assert [int(n) for n in b.loc[[1, 2, 3], "n_pairs"]] == [14, 13, 12]
+        pd.testing.assert_frame_equal(a, b)
+
+
+# ---------------------------------------------------------------------------
+# A2: a lead enters a bucket only with >= MIN_PAIRS pairs
+# ---------------------------------------------------------------------------
+
+class TestAmendmentA2BucketLeadMinimum:
+    def test_a2_single_wild_pair_at_one_lead_is_left_out_of_the_bucket(self, fv):
+        # leads 4..7: five pairs each on day(14)..day(10), errors +6, -2, +10, +10
+        # lead 8: ONE pair, error +10000, on day(3) (a date no other lead has)
+        #   A2: MAE (6+2+10+10)/4 = 7 ; bias (6-2+10+10)/4 = 6 ;
+        #       RMSE sqrt((36+4+100+100)/4) = sqrt(60) ; leads (4,5,6,7) ;
+        #       n_pairs 20 ; n_dates 5
+        #   before A2: MAE (28+10000)/5 = 2005.6 with n_pairs 21 over 6 dates
+        cells = (_lead_cells(4, [6] * 5) + _lead_cells(5, [-2] * 5) + _lead_cells(6, [10] * 5)
+                 + _lead_cells(7, [10] * 5) + _lead_cells(8, [10000], first_day=3))
+        r = fv.bucket_scores(_pairs("nwrfc", cells)).loc["4-8"]
+        assert tuple(int(l) for l in r["leads"]) == (4, 5, 6, 7)
+        assert r["mae_cfs"] == pytest.approx(7.0)
+        assert r["bias_cfs"] == pytest.approx(6.0)
+        assert r["rmse_cfs"] == pytest.approx(math.sqrt(60.0))
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (20, 5)
+        assert bool(r["sufficient"]) is True
+
+    def test_a2_lead_with_four_pairs_is_left_out_and_a_lead_with_five_enters(self, fv):
+        # lead 1: 4 pairs, error 100, on day(4)..day(1)       -> left out
+        # lead 2: 5 pairs, error 10, on day(14)..day(10)      -> enters (exactly MIN_PAIRS)
+        # lead 3: 6 pairs, error -30, on day(14)..day(9)      -> enters
+        #   MAE (10+30)/2 = 20 ; bias (10-30)/2 = -10 ; RMSE sqrt((100+900)/2) = sqrt(500)
+        #   n_pairs 5+6 = 11 ; n_dates 6 (lead 1's four dates are not counted)
+        cells = (_lead_cells(1, [100] * 4, first_day=4) + _lead_cells(2, [10] * 5)
+                 + _lead_cells(3, [-30] * 6))
+        r = fv.bucket_scores(_pairs("nwrfc", cells)).loc["1-3"]
+        assert tuple(int(l) for l in r["leads"]) == (2, 3)
+        assert r["mae_cfs"] == pytest.approx(20.0)
+        assert r["bias_cfs"] == pytest.approx(-10.0)
+        assert r["rmse_cfs"] == pytest.approx(math.sqrt(500.0))
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (11, 6)
+        assert bool(r["sufficient"]) is True
+
+    def test_a2_bucket_where_no_lead_reaches_five_is_insufficient(self, fv):
+        # leads 4..8 with four pairs each: 20 pairs in the bucket, none of the leads
+        # has MIN_PAIRS -> no lead enters -> insufficient, nothing counted.
+        cells = [c for lead in range(4, 9) for c in _lead_cells(lead, [10] * 4)]
+        r = fv.bucket_scores(_pairs("nwrfc", cells)).loc["4-8"]
+        assert bool(r["sufficient"]) is False
+        assert tuple(r["leads"]) == ()
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (0, 0)
+        for col in ("bias_cfs", "mae_cfs", "rmse_cfs"):
+            assert _nan(r[col]), col
+
+    def test_a2_bucket_n_dates_is_the_distinct_valid_dates_of_the_entered_leads(self, fv):
+        # lead 1 on day(14)..day(10), lead 2 on day(12)..day(8): union is 7 dates
+        cells = _lead_cells(1, [10] * 5) + _lead_cells(2, [10] * 5, first_day=12)
+        r = fv.bucket_scores(_pairs("nwrfc", cells)).loc["1-3"]
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (10, 7)
+        assert tuple(int(l) for l in r["leads"]) == (1, 2)
+
+    def test_a2_per_lead_minimum_applies_with_custom_buckets(self, fv):
+        # one bucket 1-8: lead 1 (5 pairs, error 10) enters, lead 8 (1 pair, 10000) does not
+        cells = _lead_cells(1, [10] * 5) + _lead_cells(8, [10000])
+        b = fv.bucket_scores(_pairs("nwrfc", cells), buckets=((1, 8),))
+        assert b.loc["1-8", "mae_cfs"] == pytest.approx(10.0)
+        assert tuple(int(l) for l in b.loc["1-8", "leads"]) == (1,)
+        assert int(b.loc["1-8", "n_pairs"]) == 5
+
+
+# ---------------------------------------------------------------------------
+# A3: the same per-lead minimum inside skill_scores
+# ---------------------------------------------------------------------------
+
+class TestAmendmentA3SkillLeadMinimum:
+    def test_a3_single_wild_pair_at_one_lead_is_left_out_of_skill(self, fv):
+        # leads 1, 2 on day(12)..day(1): errors +5, -15 -> MAE 10 ; persistence 20, 30 -> 25
+        # lead 3: ONE cell on day(13), error 100000.
+        #   A3: skill = 1 - 10/25 = 0.6 on 24 pairs over 12 dates (day(13) not counted)
+        #   before A3: model MAE (5+15+100000)/3 -> skill about -1110
+        good = _ramp_pairs("nwrfc", {1: 5.0, 2: -15.0})
+        wild = _ramp_pairs("nwrfc", {3: 100000.0}, n_dates=1, last=13)
+        pairs = pd.concat([good, wild], ignore_index=True)
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=100, seed=0), "nwrfc", "1-3")
+        assert r["skill"] == pytest.approx(0.6)
+        assert r["ci_low"] == pytest.approx(0.6) and r["ci_high"] == pytest.approx(0.6)
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (24, 12)
+        assert r["status"] == "ok"
+
+    @staticmethod
+    def _lead2_five(err):
+        # date index i <-> valid day(12 - i): i = 5..9 is day(7)..day(3)
+        return lambda i: err if 5 <= i <= 9 else None
+
+    def test_a3_minimum_is_applied_after_the_persistence_drop(self, fv):
+        # lead 1 (error 5) on day(12)..day(1); lead 2 (error 1000) on day(7)..day(3).
+        # Control, full observations: lead 2 has exactly 5 cells and enters.
+        #   model MAE (5+1000)/2 = 502.5 ; persistence (20+30)/2 = 25 -> skill = -19.1
+        #   n_pairs 12+5 = 17 over 12 dates
+        # With the observation on day(10) missing, the persistence reference is gone
+        # for lead-1 cell day(8) (day(8) - 2) and lead-2 cell day(7) (day(7) - 3):
+        #   lead 2 is left with 4 cells -> left out ; lead 1 has 11 cells
+        #   skill = 1 - 5/20 = 0.75 on 11 pairs over 11 dates
+        pairs = _ramp_pairs("nwrfc", {1: 5.0, 2: self._lead2_five(1000.0)})
+        full = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                          n_boot=100, seed=0), "nwrfc", "1-3")
+        assert full["skill"] == pytest.approx(1.0 - 502.5 / 25.0)
+        assert (int(full["n_pairs"]), int(full["n_dates"])) == (17, 12)
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(drop=[day(10)]),
+                                       "persistence", n_boot=100, seed=0), "nwrfc", "1-3")
+        assert r["skill"] == pytest.approx(0.75)
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (11, 11)
+        assert r["status"] == "ok"
+
+    def test_a3_minimum_is_applied_after_the_matched_sample(self, fv):
+        # NWRFC: lead 1 on 12 dates and lead 2 on day(7)..day(3), error 20 everywhere.
+        # ResidCast: lead 1 error 5 on 12 dates; lead 2 error 1000 on day(6)..day(3) only.
+        # Matched: lead 2 has 4 cells -> left out for the model AND the reference.
+        #   skill = 1 - 5/20 = 0.75 on 12 pairs over 12 dates
+        models = {"nwrfc": _ramp_pairs("nwrfc", {1: 20.0, 2: self._lead2_five(20.0)}),
+                  "resid_cast": _ramp_pairs("resid_cast", {
+                      1: 5.0, 2: lambda i: 1000.0 if 6 <= i <= 9 else None})}
+        r = _skill_row(fv.skill_scores(models, _ramp_obs(), "nwrfc", n_boot=100, seed=0),
+                       "resid_cast", "1-3")
+        assert r["skill"] == pytest.approx(0.75)
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (12, 12)
+        assert r["status"] == "ok"
+
+    def test_a3_no_lead_reaching_five_cells_is_insufficient_even_with_twelve_dates(self, fv):
+        # leads 1, 2, 3 on four different dates each: 12 pairs over 12 distinct valid
+        # dates (enough for MIN_SKILL_DATES) but no lead has MIN_PAIRS cells.
+        pairs = _ramp_pairs("nwrfc", {1: lambda i: 5.0 if i < 4 else None,
+                                      2: lambda i: 5.0 if 4 <= i < 8 else None,
+                                      3: lambda i: 5.0 if i >= 8 else None})
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=100, seed=0), "nwrfc", "1-3")
+        assert r["status"] == "insufficient"
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (0, 0)
+
+    def test_a3_dates_of_a_left_out_lead_do_not_count_towards_the_ten_date_minimum(self, fv):
+        # lead 1 on the first nine dates, lead 2 on the last three: 12 distinct dates
+        # in the bucket, but only lead 1 enters and it has 9 -> insufficient.
+        pairs = _ramp_pairs("nwrfc", {1: lambda i: 5.0 if i < 9 else None,
+                                      2: lambda i: 5.0 if i >= 9 else None})
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=100, seed=0), "nwrfc", "1-3")
+        assert r["status"] == "insufficient"
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (9, 9)
+
+
+# ---------------------------------------------------------------------------
+# A4: circular block bootstrap, blocks of 3 consecutive valid dates
+#
+# None of these tests depends on the order or number of RNG calls. They rest
+# on what any correct implementation of A4 must produce:
+#   * a replicate is ceil(n/3) blocks of 3 dates that are consecutive (circularly)
+#     in the sorted list of distinct valid dates;
+#   * so when n is a multiple of 3 and the errors repeat with period 3 along that
+#     list, EVERY replicate holds each phase exactly n/3 times and the interval
+#     collapses onto the point estimate (a single-date bootstrap does not).
+# ---------------------------------------------------------------------------
+
+LARGE_N_DATES = 600
+LARGE_DATA_SEED = 20261224       # recorded seed of the synthetic error sample
+Z90 = 1.6448536269514722         # standard normal 95th percentile
+
+
+def _large_sample():
+    """600 consecutive valid dates, lead 1 only. NWRFC error is +20 cfs on every
+    date (reference MAE exactly 20 in every replicate); ResidCast error magnitudes
+    are i.i.d. uniform(5, 35) cfs with random sign. Returns (models, observed,
+    abs_error_by_date_ascending)."""
+    rng = np.random.default_rng(LARGE_DATA_SEED)
+    mags = rng.uniform(5.0, 35.0, LARGE_N_DATES)
+    signs = rng.choice([-1.0, 1.0], LARGE_N_DATES)
+    first = TODAY - timedelta(days=LARGE_N_DATES)
+    observed = _obs(first - timedelta(days=10), LARGE_N_DATES + 11,
+                    fn=lambda i: 5000.0 + 10.0 * i)
+    dates = [first + timedelta(days=i) for i in range(LARGE_N_DATES)]
+    nw = _pairs("nwrfc", [(d, 1, observed[d] + 20.0, observed[d]) for d in dates])
+    rc = _pairs("resid_cast", [(d, 1, observed[d] + s * m, observed[d])
+                               for d, s, m in zip(dates, signs, mags)])
+    return {"nwrfc": nw, "resid_cast": rc}, observed, mags
+
+
+def _expected_block_interval_width(abs_err, reference_mae):
+    """Width of the central 90% interval of skill = 1 - mean|e| / reference_mae
+    under A4, by hand: n is a multiple of 3, so a replicate mean is the mean of
+    n/3 independent draws from the n circular 3-date block means. Its standard
+    deviation is exactly pstdev(block means) / sqrt(n/3), and with 200 blocks it
+    is normal to a very good approximation."""
+    n = len(abs_err)
+    assert n % 3 == 0
+    block_means = (abs_err + np.roll(abs_err, -1) + np.roll(abs_err, -2)) / 3.0
+    sd = float(np.std(block_means)) / math.sqrt(n / 3)
+    return 2.0 * Z90 * sd / reference_mae
+
+
+class TestAmendmentA4BlockBootstrap:
+    @staticmethod
+    def _period3_cells(valid_dates_ascending, errors=(5.0, 40.0, 90.0)):
+        return [(v, 1, _ramp(v) + errors[i % 3], _ramp(v))
+                for i, v in enumerate(valid_dates_ascending)]
+
+    @pytest.mark.parametrize("n_dates", [12, 15])
+    @pytest.mark.parametrize("seed", [0, 1, 12345])
+    def test_a4_period_three_errors_give_a_degenerate_interval(self, fv, n_dates, seed):
+        # lead 1, errors 5, 40, 90 repeating along the dates. Every 3-date block
+        # holds one of each, so every replicate has model MAE (5+40+90)/3 = 45 against
+        # persistence MAE 20: skill = -1.25 in every replicate, for every seed.
+        # A single-date bootstrap spreads from 1 - 90/20 = -3.5 to 1 - 5/20 = 0.75.
+        dates = [day(k) for k in range(n_dates, 0, -1)]
+        pairs = _pairs("nwrfc", self._period3_cells(dates))
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=300, seed=seed), "nwrfc", "1-3")
+        assert r["skill"] == pytest.approx(-1.25)
+        assert r["ci_low"] == pytest.approx(-1.25, abs=1e-9)
+        assert r["ci_high"] == pytest.approx(-1.25, abs=1e-9)
+        assert r["status"] == "ok"
+
+    def test_a4_blocks_follow_the_sorted_dates_not_the_row_order(self, fv):
+        # same case with the rows of the pairs frame shuffled (recorded seed 7)
+        dates = [day(k) for k in range(12, 0, -1)]
+        pairs = _pairs("nwrfc", self._period3_cells(dates))
+        pairs = pairs.sample(frac=1.0, random_state=7).reset_index(drop=True)
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=300, seed=0), "nwrfc", "1-3")
+        assert r["ci_low"] == pytest.approx(-1.25, abs=1e-9)
+        assert r["ci_high"] == pytest.approx(-1.25, abs=1e-9)
+
+    def test_a4_blocks_are_consecutive_in_the_date_list_not_in_the_calendar(self, fv):
+        # twelve valid dates with calendar gaps; the period-3 pattern follows the
+        # position in the sorted list, which is what A4 blocks over.
+        back = [30, 29, 27, 26, 25, 22, 20, 19, 18, 15, 14, 12]
+        pairs = _pairs("nwrfc", self._period3_cells([day(k) for k in back]))
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=300, seed=0), "nwrfc", "1-3")
+        assert int(r["n_dates"]) == 12
+        assert r["skill"] == pytest.approx(-1.25)
+        assert r["ci_low"] == pytest.approx(-1.25, abs=1e-9)
+        assert r["ci_high"] == pytest.approx(-1.25, abs=1e-9)
+
+    def test_a4_all_leads_and_models_of_a_date_travel_together_in_a_block(self, fv):
+        # Two leads and two models, each with its own period-3 pattern.
+        #   NWRFC      lead 1: 10, 20, 60 (MAE 30) ; lead 2: 30, 30, 30 (MAE 30) -> 30
+        #   ResidCast  lead 1: 3, 6, 9   (MAE 6)  ; lead 2: 12, 0, 24  (MAE 12) -> 9
+        #   skill = 1 - 9/30 = 0.7 in every replicate, provided each block carries
+        #   every lead of both models for its three dates.
+        dates = [day(k) for k in range(12, 0, -1)]
+
+        def cells(e1, e2):
+            return [(v, lead, _ramp(v) + e[i % 3], _ramp(v))
+                    for i, v in enumerate(dates) for lead, e in ((1, e1), (2, e2))]
+        models = {"nwrfc": _pairs("nwrfc", cells((10.0, 20.0, 60.0), (30.0, 30.0, 30.0))),
+                  "resid_cast": _pairs("resid_cast", cells((3.0, 6.0, 9.0), (12.0, 0.0, 24.0)))}
+        r = _skill_row(fv.skill_scores(models, _ramp_obs(), "nwrfc", n_boot=300, seed=0),
+                       "resid_cast", "1-3")
+        assert r["skill"] == pytest.approx(0.7)
+        assert r["ci_low"] == pytest.approx(0.7, abs=1e-9)
+        assert r["ci_high"] == pytest.approx(0.7, abs=1e-9)
+
+    def test_a4_day_to_day_alternating_errors_bound_the_interval(self, fv):
+        # 12 dates, leads 1 and 2 (the case of
+        # test_r15_bootstrap_keeps_all_leads_of_a_date_together):
+        #   even dates: lead 1 error 0,  lead 2 error 60
+        #   odd  dates: lead 1 error 40, lead 2 error 0     ; persistence MAE 25
+        # A replicate with k even dates has model MAE (480 + 20 k)/24.
+        # A 3-date block holds 1 or 2 even dates, so 4 blocks give 4 <= k <= 8:
+        #   skill is within [1 - 640/600, 1 - 560/600] = [-1/15, +1/15], hard bound.
+        # k - 4 ~ Binomial(4, 1/2): P(k >= 7) = P(k <= 5) = 0.3125, so the 5th and
+        # 95th percentiles are at k = 7 or 8 and k = 5 or 4: |end| >= 1/30.
+        # Resampling single dates gives k ~ Binomial(12, 1/2) with
+        # P(k <= 3) = P(k >= 9) = 0.073 > 0.05, i.e. ends at +/-0.1 or beyond.
+        pairs = _ramp_pairs("nwrfc", {1: lambda i: 0.0 if i % 2 == 0 else 40.0,
+                                      2: lambda i: 60.0 if i % 2 == 0 else 0.0})
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=2000, seed=0), "nwrfc", "1-3")
+        assert r["skill"] == pytest.approx(0.0)
+        assert -1.0 / 15.0 - 1e-9 <= r["ci_low"] <= -1.0 / 30.0 + 1e-9
+        assert 1.0 / 30.0 - 1e-9 <= r["ci_high"] <= 1.0 / 15.0 + 1e-9
+        assert r["status"] == "not_distinguishable"
+
+    def test_a4_blocks_wrap_from_the_last_date_to_the_first(self, fv):
+        # lead 1, 12 dates, error 80 on the FIRST and LAST date and 5 elsewhere.
+        # skill with k bad dates in a replicate = 0.75 - 0.3125 k.
+        # Circular blocks: starts 10 and 11 hold both bad dates, starts 9 and 0 one.
+        #   per block: 2 bad w.p. 1/6, 1 bad w.p. 1/6, none w.p. 2/3 ; four blocks:
+        #   P(k >= 3) = 1 - (0.1975 + 0.1975 + 0.2716) = 0.333 -> 5th percentile
+        #   is at k >= 3: ci_low <= 0.75 - 0.9375 = -0.1875.
+        # Blocks that cannot wrap (starts 0..9 only) reach k >= 3 with probability
+        # 0.027 < 0.05 and would leave ci_low at k <= 2, i.e. >= +0.125.
+        pairs = _ramp_pairs("nwrfc", {1: lambda i: 80.0 if i in (0, 11) else 5.0})
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=1000, seed=0), "nwrfc", "1-3")
+        assert r["skill"] == pytest.approx(0.125)
+        assert r["ci_low"] <= -0.1875 + 1e-9
+        # P(k = 0) = (2/3)^4 = 0.1975 > 0.05 -> the upper end is the all-good 0.75
+        assert r["ci_high"] == pytest.approx(0.75)
+
+    # -- status when the interval touches 0 ---------------------------------
+
+    def test_a4_interval_exactly_zero_zero_reads_not_distinguishable_nwrfc(self, fv):
+        # model identical to the reference: skill 0 in every replicate -> [0, 0]
+        err = lambda i: 7.0 * (i + 1) * (-1) ** i
+        models = {"nwrfc": _ramp_pairs("nwrfc", {1: err, 2: err}),
+                  "resid_cast": _ramp_pairs("resid_cast", {1: err, 2: err})}
+        r = _skill_row(fv.skill_scores(models, _ramp_obs(), "nwrfc", n_boot=200, seed=0),
+                       "resid_cast", "1-3")
+        assert r["skill"] == pytest.approx(0.0, abs=1e-12)
+        assert r["ci_low"] == pytest.approx(0.0, abs=1e-12)
+        assert r["ci_high"] == pytest.approx(0.0, abs=1e-12)
+        assert r["status"] == "not_distinguishable"
+
+    def test_a4_interval_exactly_zero_zero_reads_not_distinguishable_persistence(self, fv):
+        # forecast = ramp - 10 (L + 1) is exactly the persistence value at lead L
+        pairs = _ramp_pairs("nwrfc", {1: -20.0, 2: -30.0, 3: -40.0})
+        r = _skill_row(fv.skill_scores({"nwrfc": pairs}, _ramp_obs(), "persistence",
+                                       n_boot=200, seed=0), "nwrfc", "1-3")
+        assert r["ci_low"] == pytest.approx(0.0, abs=1e-12)
+        assert r["ci_high"] == pytest.approx(0.0, abs=1e-12)
+        assert r["status"] == "not_distinguishable"
+
+    @pytest.mark.parametrize("odd_error, skill, zero_end", [
+        (8.0, 0.05, "ci_low"),       # better on one date: interval [0, > 0]
+        (32.0, -0.05, "ci_high"),    # worse on one date:  interval [< 0, 0]
+    ])
+    def test_a4_interval_touching_zero_at_one_end_reads_not_distinguishable(
+            self, fv, odd_error, skill, zero_end):
+        # lead 1, 12 dates. NWRFC error 20 everywhere. ResidCast error 20 everywhere
+        # except date i = 5. Point skill = 1 - (11*20 + e)/240 = 0.05 or -0.05.
+        # A replicate without date 5 compares identical error sets: skill exactly 0.
+        # Date 5 is in 3 of the 12 blocks, so P(absent) = (3/4)^4 = 0.316 > 0.05 and
+        # P(present) = 0.684 > 0.05: one end is exactly 0, the other is not.
+        models = {"nwrfc": _ramp_pairs("nwrfc", {1: 20.0}),
+                  "resid_cast": _ramp_pairs("resid_cast",
+                                            {1: lambda i: odd_error if i == 5 else 20.0})}
+        r = _skill_row(fv.skill_scores(models, _ramp_obs(), "nwrfc", n_boot=1000, seed=0),
+                       "resid_cast", "1-3")
+        assert r["skill"] == pytest.approx(skill)
+        assert r[zero_end] == pytest.approx(0.0, abs=1e-12)
+        other = "ci_high" if zero_end == "ci_low" else "ci_low"
+        assert abs(r[other]) > 0.01
+        assert r["status"] == "not_distinguishable"
+
+    # -- percentile level and seed behaviour on a large well-behaved sample ----
+
+    @pytest.mark.parametrize("seed", [0, 1, 2])
+    def test_a4_interval_is_a_90_percent_interval_on_a_large_sample(self, fv, seed):
+        # 600 dates, lead 1: skill = 1 - mean|e| / 20 (see _large_sample). The exact
+        # replicate standard deviation under A4 is computed by hand in
+        # _expected_block_interval_width, so the only slack needed is Monte-Carlo
+        # noise of the two percentile estimates: about 2% of the width (1 sd) at
+        # n_boot = 2000.
+        # HOW TIGHT: the width must be within 8% (4 sd) of the 90% width. That admits
+        # nominal levels of roughly 87% to 92.5% (z from 1.51 to 1.78) and rejects an
+        # 80% (-22%), 85% (-12.5%), 95% (+19%) or 98% (+41%) interval.
+        models, observed, mags = _large_sample()
+        r = _skill_row(fv.skill_scores(models, observed, "nwrfc", n_boot=2000, seed=seed),
+                       "resid_cast", "1-3")
+        expected = _expected_block_interval_width(mags, 20.0)
+        assert r["skill"] == pytest.approx(1.0 - float(np.mean(mags)) / 20.0)
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (LARGE_N_DATES, LARGE_N_DATES)
+        assert r["ci_low"] < r["skill"] < r["ci_high"]
+        assert r["ci_high"] - r["ci_low"] == pytest.approx(expected, rel=0.08)
+        # roughly central: each side is within 15% of half the expected width
+        assert r["skill"] - r["ci_low"] == pytest.approx(expected / 2.0, rel=0.15)
+        assert r["ci_high"] - r["skill"] == pytest.approx(expected / 2.0, rel=0.15)
+
+    def test_a4_different_seeds_give_different_but_close_intervals(self, fv):
+        models, observed, mags = _large_sample()
+        half = _expected_block_interval_width(mags, 20.0) / 2.0
+        rows = [_skill_row(fv.skill_scores(models, observed, "nwrfc", n_boot=2000, seed=s),
+                           "resid_cast", "1-3") for s in (0, 1)]
+        a, b = rows
+        assert (a["ci_low"], a["ci_high"]) != (b["ci_low"], b["ci_high"])
+        assert a["skill"] == b["skill"]
+        # each end moves by Monte-Carlo noise only: about 4% of the half width (1 sd)
+        assert abs(a["ci_low"] - b["ci_low"]) < 0.2 * half
+        assert abs(a["ci_high"] - b["ci_high"]) < 0.2 * half
+
+    def test_a4_large_sample_bootstrap_is_deterministic_for_a_seed(self, fv):
+        models, observed, _ = _large_sample()
+        a = fv.skill_scores(models, observed, "nwrfc", n_boot=300, seed=5)
+        b = fv.skill_scores(models, observed, "nwrfc", n_boot=300, seed=5)
+        pd.testing.assert_frame_equal(a, b)
+
+
+# ---------------------------------------------------------------------------
+# A6: Mamba re-issue edge cases
+# ---------------------------------------------------------------------------
+
+def _mamba_superseded_body(single_run_bodies, layout):
+    """The `include_superseded` body of A6 built from single-run bodies of one
+    issue date. layout "nested": runs = [{run, leads}] ; layout "flat": the run
+    fields sit directly beside `leads` in each entry."""
+    runs = []
+    for b in single_run_bodies:
+        if layout == "nested":
+            runs.append({"run": dict(b["run"]), "leads": b["leads"]})
+        else:
+            runs.append(dict(b["run"], leads=b["leads"]))
+    return {"basin": dict(single_run_bodies[0]["basin"]), "units": "cfs", "status": "ok",
+            "runs": runs}
+
+
+class TestAmendmentA6MambaReissueEdges:
+    @pytest.mark.parametrize("how", ["absent", "null"])
+    def test_a6_run_without_issued_at_is_dropped(self, fv, how):
+        body = _mamba_body(date(2026, 12, 20), "2026-12-20T11:00:00Z")
+        if how == "absent":
+            del body["run"]["issued_at"]
+        else:
+            body["run"]["issued_at"] = None
+        good = _mamba_body(date(2026, 12, 19), "2026-12-19T11:00:00Z")
+        assert list(fv.normalize_mamba([body])) == []
+        assert _issue_dates(fv.normalize_mamba([body, good])) == [date(2026, 12, 19)]
+
+    def test_a6_naive_timestamp_is_read_as_utc(self, fv):
+        # 2026-12-15T03:00:00 read as UTC, minus 7 h = 12-14 20:00 -> on the issue date.
+        # Read as already-local it would be 12-15 and the run would be dropped.
+        ok = _mamba_body(date(2026, 12, 14), "2026-12-15T03:00:00")
+        assert _issue_dates(fv.normalize_mamba([ok])) == [date(2026, 12, 14)]
+        # 2026-12-15T07:30:00 read as UTC, minus 7 h = 12-15 00:30 -> late re-issue
+        late = _mamba_body(date(2026, 12, 14), "2026-12-15T07:30:00")
+        assert list(fv.normalize_mamba([late])) == []
+
+    def test_a6_naive_and_z_suffixed_timestamps_agree(self, fv):
+        for stamp in ("2026-12-15T03:00:00", "2026-12-15T07:30:00", "2026-12-14T12:00:00"):
+            naive = fv.normalize_mamba([_mamba_body(date(2026, 12, 14), stamp)])
+            zulu = fv.normalize_mamba([_mamba_body(date(2026, 12, 14), stamp + "Z")])
+            assert _issue_dates(naive) == _issue_dates(zulu), stamp
+
+    def test_a6_offset_timestamp_is_converted_to_utc_before_the_local_date_test(self, fv):
+        # 2026-12-20T03:30:00-08:00 = 12-20 11:30Z ; minus 7 h = 12-20 04:30 -> accepted.
+        # With the offset ignored: 03:30 minus 7 h = 12-19 20:30 -> wrongly dropped.
+        ok = _mamba_body(date(2026, 12, 20), "2026-12-20T03:30:00-08:00")
+        assert _issue_dates(fv.normalize_mamba([ok])) == [date(2026, 12, 20)]
+
+    def test_a6_offset_timestamp_that_is_late_in_utc_is_dropped(self, fv):
+        # 2026-12-14T22:00:00-10:00 = 12-15 08:00Z ; minus 7 h = 12-15 01:00 -> late.
+        # With the offset ignored: 22:00 minus 7 h = 12-14 15:00 -> wrongly accepted.
+        late = _mamba_body(date(2026, 12, 14), "2026-12-14T22:00:00-10:00")
+        assert list(fv.normalize_mamba([late])) == []
+
+    def test_a6_positive_offset_timestamp_is_converted_too(self, fv):
+        # 2026-12-21T02:00:00+09:00 = 12-20 17:00Z ; minus 7 h = 12-20 10:00 local.
+        # Issue date 12-20 is accepted, issue date 12-21 is a mismatch and dropped.
+        # (An offset applied with the wrong sign gives 12-21 11:00Z -> 12-21 04:00
+        # local and would accept the 12-21 body instead.)
+        ok = _mamba_body(date(2026, 12, 20), "2026-12-21T02:00:00+09:00")
+        wrong_day = _mamba_body(date(2026, 12, 21), "2026-12-21T02:00:00+09:00")
+        assert _issue_dates(fv.normalize_mamba([ok])) == [date(2026, 12, 20)]
+        assert list(fv.normalize_mamba([wrong_day])) == []
+
+    # 2026-12-15T07:30Z for issue date 12-14 is on time with a window hour of 8
+    # (12-14 23:30) and late with 7 (12-15 00:30) or 0 (12-15 07:30).
+    BOUNDARY = "2026-12-15T07:30:00Z"
+
+    @staticmethod
+    def _hours(body, run_hour, basin_hour):
+        for part, hour in (("run", run_hour), ("basin", basin_hour)):
+            if hour == "absent":
+                body[part].pop("window_start_utc_hour", None)
+            else:
+                body[part]["window_start_utc_hour"] = hour
+        return body
+
+    @pytest.mark.parametrize("run_hour, basin_hour, accepted", [
+        (8, 7, True),             # the run's hour wins over the basin's
+        (7, 8, False),
+        ("absent", 8, True),      # no run hour -> the basin's
+        ("absent", 7, False),
+        (0, 8, False),            # a run hour of 0 is a stated value, not "missing"
+        ("absent", "absent", False),   # neither -> 0
+    ])
+    def test_a6_window_hour_precedence_is_run_then_basin_then_zero(
+            self, fv, run_hour, basin_hour, accepted):
+        body = self._hours(_mamba_body(date(2026, 12, 14), self.BOUNDARY), run_hour, basin_hour)
+        expected = [date(2026, 12, 14)] if accepted else []
+        assert _issue_dates(fv.normalize_mamba([body])) == expected
+
+    def test_a6_null_run_hour_falls_back_to_the_basin_hour(self, fv):
+        # SPEC QUESTION: A6 says "the run's window_start_utc_hour, else the basin's".
+        # A JSON null is read as "the run does not state one", so the basin's 8 applies.
+        body = self._hours(_mamba_body(date(2026, 12, 14), self.BOUNDARY), None, 8)
+        assert _issue_dates(fv.normalize_mamba([body])) == [date(2026, 12, 14)]
+
+    def test_a6_with_no_window_hour_anywhere_the_utc_date_decides(self, fv):
+        on_time = self._hours(_mamba_body(date(2026, 12, 14), "2026-12-14T23:30:00Z"),
+                              "absent", "absent")
+        late = self._hours(_mamba_body(date(2026, 12, 14), "2026-12-15T00:30:00Z"),
+                           "absent", "absent")
+        assert _issue_dates(fv.normalize_mamba([on_time])) == [date(2026, 12, 14)]
+        assert list(fv.normalize_mamba([late])) == []
+
+    @pytest.mark.parametrize("layout", ["nested", "flat"])
+    @pytest.mark.parametrize("current_first", [True, False])
+    def test_a6_include_superseded_shape_uses_only_the_current_run(self, fv, layout, current_first):
+        # SPEC QUESTION: A6 describes the body as "a top-level `runs` list"; the body
+        # built here has no top-level `run` / `leads` beside it.
+        superseded = _mamba_body(date(2026, 12, 20), "2026-12-20T09:00:00Z", is_current=False,
+                                 base=5000.0)
+        current = _mamba_body(date(2026, 12, 20), "2026-12-20T11:00:00Z", base=1000.0)
+        order = [current, superseded] if current_first else [superseded, current]
+        runs = fv.normalize_mamba([_mamba_superseded_body(order, layout)])
+        assert _issue_dates(runs) == [date(2026, 12, 20)]
+        rows = _rows_by_lead(runs[0])
+        assert sorted(rows) == [1, 2, 3]
+        assert [float(rows[l]["forecast_cfs"]) for l in (1, 2, 3)] == [1010.0, 1020.0, 1030.0]
+        assert _as_date(rows[2]["valid_date"]) == date(2026, 12, 21)
+        assert float(rows[1]["q50_cfs"]) == 985.0            # quantiles carried through
+
+    @pytest.mark.parametrize("layout", ["nested", "flat"])
+    def test_a6_include_superseded_late_current_run_does_not_fall_back(self, fv, layout):
+        # R6: the current run is a late re-issue (12-21 14:00Z = 12-21 07:00 local),
+        # so the issue date contributes nothing; the on-time superseded run is not
+        # used in its place.
+        superseded = _mamba_body(date(2026, 12, 20), "2026-12-20T11:00:00Z", is_current=False,
+                                 base=5000.0)
+        current = _mamba_body(date(2026, 12, 20), "2026-12-21T14:00:00Z", base=1000.0)
+        body = _mamba_superseded_body([superseded, current], layout)
+        assert list(fv.normalize_mamba([body])) == []
+
+    @pytest.mark.parametrize("layout", ["nested", "flat"])
+    def test_a6_include_superseded_bodies_mix_with_single_run_bodies(self, fv, layout):
+        multi = _mamba_superseded_body(
+            [_mamba_body(date(2026, 12, 20), "2026-12-20T09:00:00Z", is_current=False, base=5000.0),
+             _mamba_body(date(2026, 12, 20), "2026-12-20T11:00:00Z", base=1000.0)], layout)
+        single = _mamba_body(date(2026, 12, 21), "2026-12-21T11:00:00Z", base=2000.0)
+        runs = fv.normalize_mamba([multi, single])
+        assert _issue_dates(runs) == [date(2026, 12, 21), date(2026, 12, 20)]
+        assert float(_rows_by_lead(runs[0])[1]["forecast_cfs"]) == 2010.0
+        assert float(_rows_by_lead(runs[1])[1]["forecast_cfs"]) == 1010.0
+
+    @pytest.mark.parametrize("layout", ["nested", "flat"])
+    def test_a6_include_superseded_with_no_current_run_yields_no_run(self, fv, layout):
+        body = _mamba_superseded_body(
+            [_mamba_body(date(2026, 12, 20), "2026-12-20T09:00:00Z", is_current=False),
+             _mamba_body(date(2026, 12, 20), "2026-12-20T10:00:00Z", is_current=False)], layout)
+        assert list(fv.normalize_mamba([body])) == []
+
+
+# ---------------------------------------------------------------------------
+# A7: an observation exactly on a quantile is inside the interval
+# ---------------------------------------------------------------------------
+
+class TestAmendmentA7CoverageBounds:
+    Q = (80, 90, 100, 110, 120)
+
+    def _cov(self, fv, observed_values):
+        cells = [(day(len(observed_values) - i), 1, 105.0, o, _q(*self.Q))
+                 for i, o in enumerate(observed_values)]
+        return fv.coverage(_pairs("ecmwf_mamba", cells)).loc["1-3"]
+
+    @pytest.mark.parametrize("on, k_50, k_90", [
+        (90.0, 1, 1),      # exactly q25 -> inside q25-q75 and q05-q95
+        (110.0, 1, 1),     # exactly q75
+        (80.0, 0, 1),      # exactly q05 -> inside q05-q95, not below q05
+        (120.0, 0, 1),     # exactly q95 -> inside q05-q95, not above q95
+    ])
+    def test_a7_observation_exactly_on_a_quantile_counts_as_inside(self, fv, on, k_50, k_90):
+        # five pairs: the boundary one plus four far outside (two below, two above)
+        r = self._cov(fv, [on, 10.0, 20.0, 500.0, 600.0])
+        assert int(r["n_pairs"]) == 5
+        assert (int(r["k_50"]), int(r["k_90"])) == (k_50, k_90)
+        assert r["share_below_q05"] == pytest.approx(0.4)
+        assert r["share_above_q95"] == pytest.approx(0.4)
+
+    def test_a7_all_four_bounds_together(self, fv):
+        # observed 90, 110 (on q25, q75), 80, 120 (on q05, q95), 100 (inside), 79.9, 120.1
+        #   k_50 = 3 ; k_90 = 5 ; below q05 1/7 ; above q95 1/7
+        r = self._cov(fv, [90.0, 110.0, 80.0, 120.0, 100.0, 79.9, 120.1])
+        assert (int(r["k_50"]), int(r["k_90"]), int(r["n_pairs"])) == (3, 5, 7)
+        assert r["share_below_q05"] == pytest.approx(1.0 / 7.0)
+        assert r["share_above_q95"] == pytest.approx(1.0 / 7.0)
+
+    def test_a7_just_outside_a_quantile_is_outside(self, fv):
+        # 89.99 and 110.01 miss q25-q75 ; 79.99 and 120.01 miss q05-q95
+        r = self._cov(fv, [89.99, 110.01, 79.99, 120.01, 100.0])
+        assert (int(r["k_50"]), int(r["k_90"])) == (1, 3)
+        assert r["share_below_q05"] == pytest.approx(0.2)
+        assert r["share_above_q95"] == pytest.approx(0.2)
+
+
+# ---------------------------------------------------------------------------
+# A8: a null or NaN forecast is skipped, the run is not rejected
+# ---------------------------------------------------------------------------
+
+MISSING = [None, float("nan")]
+
+
+class TestAmendmentA8MissingForecastValues:
+    @pytest.mark.parametrize("missing", MISSING, ids=["null", "nan"])
+    def test_a8_normalize_nwrfc_skips_missing_forecast_rows(self, fv, missing):
+        body = _nwrfc_body(date(2026, 12, 20), {1: 111.0, 2: 222.0, 3: 333.0, 4: 444.0})
+        body["forecast_cfs"][1] = missing
+        body["forecast_cfs"][2] = missing
+        runs = fv.normalize_nwrfc([body])
+        assert _issue_dates(runs) == [date(2026, 12, 20)]
+        rows = _rows_by_lead(runs[0])
+        assert {l: float(r["forecast_cfs"]) for l, r in rows.items()} == {1: 111.0, 4: 444.0}
+        assert _as_date(rows[4]["valid_date"]) == date(2026, 12, 24)
+
+    @pytest.mark.parametrize("missing", MISSING, ids=["null", "nan"])
+    def test_a8_normalize_nwrfc_missing_forecast_is_not_replaced_by_observed(self, fv, missing):
+        body = _nwrfc_body(date(2026, 12, 20), {1: 111.0, 2: 222.0}, observed=5.0)
+        body["forecast_cfs"][0] = missing
+        rows = _rows_by_lead(fv.normalize_nwrfc([body])[0])
+        assert {l: float(r["forecast_cfs"]) for l, r in rows.items()} == {2: 222.0}
+
+    @pytest.mark.parametrize("missing", MISSING, ids=["null", "nan"])
+    def test_a8_normalize_resid_cast_skips_missing_corrected_value(self, fv, missing):
+        entry = _rc_entry(date(2026, 12, 20), {1: (200.0, 212.0), 2: (300.0, 323.0),
+                                               3: (400.0, 434.0)})
+        entry["forecasts"][0]["predictions"][1]["corrected_value_cfs"] = missing
+        runs = fv.normalize_resid_cast([entry])
+        assert _issue_dates(runs) == [date(2026, 12, 20)]
+        # lead 2 is skipped; its nwrfc_value_cfs (300) is not substituted
+        assert {l: float(r["forecast_cfs"]) for l, r in _rows_by_lead(runs[0]).items()} == {
+            1: 212.0, 3: 434.0}
+
+    @pytest.mark.parametrize("missing", MISSING, ids=["null", "nan"])
+    def test_a8_normalize_mamba_skips_missing_mean(self, fv, missing):
+        body = _mamba_body(date(2026, 12, 20), "2026-12-20T11:00:00Z")
+        body["leads"][1]["mean_cfs"] = missing          # lead 2; its q50 is still 995
+        runs = fv.normalize_mamba([body])
+        assert _issue_dates(runs) == [date(2026, 12, 20)]
+        # lead 2 is skipped; q50 is not substituted for the mean (R5)
+        assert {l: float(r["forecast_cfs"]) for l, r in _rows_by_lead(runs[0]).items()} == {
+            1: 1010.0, 3: 1030.0}
+
+    @pytest.mark.parametrize("model", ["nwrfc", "resid_cast", "ecmwf_mamba"])
+    def test_a8_build_pairs_skips_missing_forecast_rows_without_rejecting_the_run(self, fv, model):
+        run = _run(model, day(9), {1: 100.0, 2: 200.0, 3: 300.0, 4: 400.0})
+        run["rows"][1]["forecast_cfs"] = None
+        run["rows"][2]["forecast_cfs"] = float("nan")
+        other = _run(model, day(5), {1: 500.0})
+        pairs = fv.build_pairs(model, [other, run], _full_obs(), today=TODAY)
+        v = {r["lead"]: r["valid_date"] for r in run["rows"]}
+        assert _forecast_by_cell(pairs) == {(v[1], 1): 100.0, (v[4], 4): 400.0,
+                                            (other["rows"][0]["valid_date"], 1): 500.0}
+        assert not pairs["forecast_cfs"].isna().any()
+
+    def test_a8_run_whose_forecasts_are_all_missing_gives_no_pairs(self, fv):
+        run = _run("nwrfc", day(9), {1: 100.0, 2: 200.0})
+        for row in run["rows"]:
+            row["forecast_cfs"] = None
+        good = _run("nwrfc", day(5), {1: 500.0})
+        pairs = fv.build_pairs("nwrfc", [run, good], _full_obs(), today=TODAY)
+        assert _forecast_by_cell(pairs) == {(day(4), 1): 500.0}
+
+    def test_a8_missing_values_end_to_end_through_each_normaliser(self, fv):
+        obs = _full_obs()
+        nb = _nwrfc_body(day(9), {1: 100.0, 2: 200.0, 3: 300.0})
+        nb["forecast_cfs"][1] = None
+        rc = _rc_entry(day(9), {1: (1.0, 100.0), 2: (2.0, 200.0), 3: (3.0, 300.0)})
+        rc["forecasts"][0]["predictions"][1]["corrected_value_cfs"] = None
+        mb = _mamba_body(day(9), f"{day(9).isoformat()}T11:00:00Z")
+        mb["leads"][1]["mean_cfs"] = None
+        n = fv.build_pairs("nwrfc", fv.normalize_nwrfc([nb]), obs, today=TODAY)
+        r = fv.build_pairs("resid_cast", fv.normalize_resid_cast([rc]), obs, today=TODAY)
+        m = fv.build_pairs("ecmwf_mamba", fv.normalize_mamba([mb]), obs, today=TODAY)
+        assert _forecast_by_cell(n) == {(day(8), 1): 100.0, (day(6), 3): 300.0}
+        assert _forecast_by_cell(r) == {(day(8), 1): 100.0, (day(6), 3): 300.0}
+        assert _forecast_by_cell(m) == {(day(9), 1): 1010.0, (day(7), 3): 1030.0}
+
+
+# ---------------------------------------------------------------------------
+# Further gaps the evaluation found unpinned (sections 3 and 4a, unchanged text)
+# ---------------------------------------------------------------------------
+
+class TestEvaluationGaps:
+    @pytest.mark.parametrize("empty", ["frame", "none"])
+    def test_r10_empty_model_listed_before_the_others_does_not_empty_them(self, fv, empty):
+        a = _pairs("nwrfc", [(D1, 1, 10, 100), (D2, 1, 30, 200)])
+        b = _pairs("resid_cast", [(D1, 1, 11, 100), (D2, 2, 41, 200)])
+        first = _pairs("ecmwf_mamba", []) if empty == "frame" else None
+        out = fv.matched_sample({"ecmwf_mamba": first, "nwrfc": a, "resid_cast": b})
+        assert _cells(out["nwrfc"]) == {(D1, 1)}
+        assert _cells(out["resid_cast"]) == {(D1, 1)}
+        assert "ecmwf_mamba" not in out or out["ecmwf_mamba"] is None or len(out["ecmwf_mamba"]) == 0
+
+    def test_r10_empty_model_between_the_others_does_not_empty_them(self, fv):
+        a = _pairs("nwrfc", [(D1, 1, 10, 100), (D2, 1, 30, 200)])
+        b = _pairs("ecmwf_mamba", [(D1, 1, 11, 100), (D2, 1, 31, 200)])
+        out = fv.matched_sample({"nwrfc": a, "resid_cast": _pairs("resid_cast", []),
+                                 "ecmwf_mamba": b})
+        assert _cells(out["nwrfc"]) == {(D1, 1), (D2, 1)}
+        assert _cells(out["ecmwf_mamba"]) == {(D1, 1), (D2, 1)}
+
+    def test_r15_skill_with_an_empty_model_listed_first(self, fv):
+        models = {"ecmwf_mamba": _pairs("ecmwf_mamba", []), "nwrfc": _ramp_pairs("nwrfc", {1: 5.0})}
+        out = fv.skill_scores(models, _ramp_obs(), "persistence", n_boot=50, seed=0)
+        r = _skill_row(out, "nwrfc", "1-3")
+        assert r["skill"] == pytest.approx(0.75)
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (12, 12)
+
+    def test_r16_coverage_row_for_a_bucket_with_no_pairs_is_all_zero(self, fv):
+        # only lead 1 has pairs: bucket 4-8 still has a row, with nothing counted.
+        # SPEC QUESTION: the tail shares of an empty bucket (0/0) are not specified;
+        # NaN and 0 are both accepted, a non-zero share is not.
+        cells = [(day(10 - i), 1, 105.0, 100.0, _q(80, 90, 100, 110, 120)) for i in range(10)]
+        c = fv.coverage(_pairs("ecmwf_mamba", cells))
+        r = c.loc["4-8"]
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (0, 0)
+        assert (int(r["k_50"]), int(r["k_90"])) == (0, 0)
+        assert bool(r["enough_dates"]) is False
+        for col in ("share_below_q05", "share_above_q95"):
+            assert _nan(r[col]) or float(r[col]) == 0.0, col
+        assert (int(c.loc["1-3", "n_pairs"]), int(c.loc["1-3", "k_50"])) == (10, 10)
+
+    def test_r14_bucket_n_dates_counts_a_date_shared_by_leads_once(self, fv):
+        # leads 4, 5, 6 on the same six dates: 18 pairs over 6 distinct valid dates
+        cells = [c for lead in (4, 5, 6) for c in _lead_cells(lead, [3] * 6)]
+        r = fv.bucket_scores(_pairs("nwrfc", cells)).loc["4-8"]
+        assert (int(r["n_pairs"]), int(r["n_dates"])) == (18, 6)
