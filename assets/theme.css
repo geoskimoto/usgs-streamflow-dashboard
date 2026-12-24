@@ -18,6 +18,10 @@
     --fg-2: #4A5C73;
     --fg-3: #6B7C90;
     --accent: #1E5FB4;
+    /* recent forecast verification (mirrors plot_theme.VERIFICATION_COLORS) */
+    --verif-nwrfc: #CC79A7;
+    --verif-resid-cast: #009E73;
+    --verif-mamba: #E69F00;
     --accent-fg: #FFFFFF;
     --accent-soft: #E3EEFB;
     --focus: #1E5FB4;
@@ -48,6 +52,9 @@
 }
 
 body.dark-mode {
+    --verif-nwrfc: #E39BC2;
+    --verif-resid-cast: #2FC79B;
+    --verif-mamba: #F2B63C;
     --bg: #0C1522;
     --surface: #142133;
     --surface-2: #1B2B41;

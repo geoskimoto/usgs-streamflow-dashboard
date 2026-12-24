@@ -78,3 +78,20 @@ def apply_theme(fig: go.Figure, dark: bool) -> go.Figure:
         menu.update(bgcolor=pal["menu_bg"], bordercolor=pal["menu_border"],
                     font=dict(color=pal["menu_fg"], size=11))
     return fig
+
+
+# Recent forecast verification: one colour per model, shared by the tab's bars
+# and the plot overlay. Okabe-Ito hues (colourblind-safe), none of which is used
+# by an existing forecast trace. Mirrors --verif-* in assets/theme.css.
+VERIFICATION_COLORS = {
+    "light": {"nwrfc": "#CC79A7", "resid_cast": "#009E73", "ecmwf_mamba": "#E69F00"},
+    "dark": {"nwrfc": "#E39BC2", "resid_cast": "#2FC79B", "ecmwf_mamba": "#F2B63C"},
+}
+# Used only if one of the above is already taken by a trace on the figure.
+VERIFICATION_FALLBACK_COLORS = ("#56B4E9", "#D55E00", "#0072B2", "#F0E442", "#999999")
+# Signed percent error: brown = under-forecast, teal = over-forecast.
+VERIFICATION_DIVERGING_SCALE = "BrBG"
+
+
+def verification_colors(dark: bool) -> dict:
+    return dict(VERIFICATION_COLORS["dark" if dark else "light"])

@@ -36,6 +36,8 @@ from usgs_dashboard.utils.config import (
 
 # Initialize components
 data_manager = get_data_manager()
+# Recent forecast verification (experimental): decided once, at import.
+VERIFICATION_ENABLED = data_manager.recent_verification_enabled()
 map_component = get_map_component()
 viz_manager = get_visualization_manager()
 filter_panel = SimplifiedFilterPanel()
@@ -118,6 +120,156 @@ selected_gauge_id = None
 def _icon(name: str) -> html.Span:
     """CSS-mask icon (see .ui-icon-* in assets/theme.css); inherits the text color."""
     return html.Span(className=f"ui-icon ui-icon-{name}", **{"aria-hidden": "true"})
+
+
+def _period_of_record_block():
+    """The period-of-record prompt, its lazy container and the water-year-volume card."""
+    return [
+        # Period-of-record prompt (hidden until a station is selected)
+        html.Div(
+            id="annual-summary-prompt-row",
+            style={"display": "none"},
+            children=[
+                html.Div([
+                    html.P(
+                        "Annual Summary and Flow Duration Curve use the full "
+                        "period of record and may take a moment to load.",
+                        className="rail-hint mb-2",
+                    ),
+                    dbc.Button(
+                        "Load period-of-record analysis",
+                        id="load-annual-summary-btn",
+                        color="primary",
+                        outline=True,
+                        size="sm",
+                        n_clicks=0,
+                    ),
+                ], className="detail-prompt"),
+            ],
+        ),
+        dcc.Loading(
+            id="loading-annual-summary",
+            type="default",
+            custom_spinner=html.Div(
+                className="hydro-loading-wrapper",
+                children=[
+                    html.Div(
+                        className="hydro-wave-container",
+                        children=[html.Div(className="hydro-wave-bar") for _ in range(7)],
+                    ),
+                    html.Div("Loading period-of-record analysis…", className="hydro-loading-label"),
+                ],
+            ),
+            children=[
+                html.Div(id="annual-summary-container")
+            ]
+        ),
+        # Water Year Volume (observed): shown with the other period-of-record cards
+        dcc.Loading(
+            id="loading-wyv",
+            type="default",
+            custom_spinner=html.Div(
+                className="hydro-loading-wrapper",
+                children=[
+                    html.Div(
+                        className="hydro-wave-container",
+                        children=[html.Div(className="hydro-wave-bar") for _ in range(7)],
+                    ),
+                    html.Div("Loading water year volume…", className="hydro-loading-label"),
+                ],
+            ),
+            children=[
+                html.Div(
+                    id="wyv-section",
+                    style={"display": "none"},
+                    children=[
+                        dbc.Card([
+                            dbc.CardHeader(html.Div(
+                                "Water Year Volume", id="wyv-title",
+                                style={'fontWeight': 'bold'})),
+                            dbc.CardBody([
+                                html.Div([
+                                    dbc.RadioItems(
+                                        id="wyv-mode",
+                                        options=[
+                                            {"label": "Cumulative", "value": "cumulative"},
+                                            {"label": "Daily", "value": "daily"},
+                                        ],
+                                        value="cumulative",
+                                        className="btn-group rail-segmented",
+                                        inputClassName="btn-check",
+                                        labelClassName="btn btn-outline-secondary btn-sm",
+                                        labelCheckedClassName="active",
+                                    ),
+                                    dbc.RadioItems(
+                                        id="wyv-unit",
+                                        options=[
+                                            {"label": "kaf", "value": "kaf"},
+                                            {"label": "cfs-days", "value": "cfs-days"},
+                                        ],
+                                        value="kaf",
+                                        className="btn-group rail-segmented",
+                                        inputClassName="btn-check",
+                                        labelClassName="btn btn-outline-secondary btn-sm",
+                                        labelCheckedClassName="active",
+                                    ),
+                                ], className="d-flex gap-2 mb-2"),
+                                dcc.Graph(id="wyv-graph", config={"displaylogo": False}),
+                            ]),
+                        ], className="mb-3"),
+                    ],
+                ),
+            ],
+        ),
+    ]
+
+
+def analysis_section(verification_enabled: bool):
+    """The detail-panel analysis block below the water-year plot.
+
+    Disabled: exactly the period-of-record components, as before. Enabled: the
+    same components inside a "Period of record" tab, beside a lazily filled
+    "Forecast verification" tab (nothing is fetched until it is opened).
+    """
+    if not verification_enabled:
+        return _period_of_record_block()
+    return [dbc.Tabs(
+        id="detail-analysis-tabs",
+        active_tab="tab-por",
+        className="detail-analysis-tabs",
+        children=[
+            dbc.Tab(_period_of_record_block(), tab_id="tab-por", label="Period of record"),
+            dbc.Tab(
+                dcc.Loading(   # no id: the tab adds exactly two ids to the layout
+                    type="default",
+                    custom_spinner=html.Div(
+                        className="hydro-loading-wrapper",
+                        children=[
+                            html.Div(
+                                className="hydro-wave-container",
+                                children=[html.Div(className="hydro-wave-bar") for _ in range(7)],
+                            ),
+                            html.Div("Scoring recent forecasts…", className="hydro-loading-label"),
+                        ],
+                    ),
+                    children=[html.Div(id="verification-container")],
+                ),
+                tab_id="tab-verification", label="Forecast verification",
+            ),
+        ],
+    )]
+
+
+def _plot_option_items(labels):
+    """Plot-option checklist entries; the recent-performance overlay only when enabled."""
+    options = [
+        {"label": labels[0], "value": "enable_zoom"},
+        {"label": labels[1], "value": "responsive"},
+        {"label": labels[2], "value": "show_toolbar"},
+    ]
+    if VERIFICATION_ENABLED:
+        options.append({"label": "Show recent forecast performance", "value": "recent_performance"})
+    return options
 
 
 def create_header():
@@ -248,11 +400,8 @@ def create_sidebar():
                 dbc.Label("Additional Options:"),
                 dbc.Checklist(
                     id="plot-options-checklist",
-                    options=[
-                        {"label": "🔍 Enable plot zoom & pan", "value": "enable_zoom"},
-                        {"label": "📱 Responsive sizing", "value": "responsive"},
-                        {"label": "🖼️ Show plot toolbar", "value": "show_toolbar"},
-                    ],
+                    options=_plot_option_items(
+                        ["🔍 Enable plot zoom & pan", "📱 Responsive sizing", "🖼️ Show plot toolbar"]),
                     value=["enable_zoom", "show_toolbar"],  # Default options
                     className="mb-3"
                 ),
@@ -352,11 +501,8 @@ def create_public_sidebar():
             html.Label("Additional options", className="rail-label"),
             dbc.Checklist(
                 id="plot-options-checklist",
-                options=[
-                    {"label": "Enable plot zoom & pan", "value": "enable_zoom"},
-                    {"label": "Responsive sizing", "value": "responsive"},
-                    {"label": "Show plot toolbar", "value": "show_toolbar"},
-                ],
+                options=_plot_option_items(
+                    ["Enable plot zoom & pan", "Responsive sizing", "Show plot toolbar"]),
                 value=["enable_zoom", "show_toolbar"],
                 className="rail-checklist",
             ),
@@ -519,102 +665,7 @@ def create_main_content():
                         ]
                     ),
 
-                    # Period-of-record prompt (hidden until a station is selected)
-                    html.Div(
-                        id="annual-summary-prompt-row",
-                        style={"display": "none"},
-                        children=[
-                            html.Div([
-                                html.P(
-                                    "Annual Summary and Flow Duration Curve use the full "
-                                    "period of record and may take a moment to load.",
-                                    className="rail-hint mb-2",
-                                ),
-                                dbc.Button(
-                                    "Load period-of-record analysis",
-                                    id="load-annual-summary-btn",
-                                    color="primary",
-                                    outline=True,
-                                    size="sm",
-                                    n_clicks=0,
-                                ),
-                            ], className="detail-prompt"),
-                        ],
-                    ),
-                    dcc.Loading(
-                        id="loading-annual-summary",
-                        type="default",
-                        custom_spinner=html.Div(
-                            className="hydro-loading-wrapper",
-                            children=[
-                                html.Div(
-                                    className="hydro-wave-container",
-                                    children=[html.Div(className="hydro-wave-bar") for _ in range(7)],
-                                ),
-                                html.Div("Loading period-of-record analysis…", className="hydro-loading-label"),
-                            ],
-                        ),
-                        children=[
-                            html.Div(id="annual-summary-container")
-                        ]
-                    ),
-                    # Water Year Volume (observed): shown with the other period-of-record cards
-                    dcc.Loading(
-                        id="loading-wyv",
-                        type="default",
-                        custom_spinner=html.Div(
-                            className="hydro-loading-wrapper",
-                            children=[
-                                html.Div(
-                                    className="hydro-wave-container",
-                                    children=[html.Div(className="hydro-wave-bar") for _ in range(7)],
-                                ),
-                                html.Div("Loading water year volume…", className="hydro-loading-label"),
-                            ],
-                        ),
-                        children=[
-                            html.Div(
-                                id="wyv-section",
-                                style={"display": "none"},
-                                children=[
-                                    dbc.Card([
-                                        dbc.CardHeader(html.Div(
-                                            "Water Year Volume", id="wyv-title",
-                                            style={'fontWeight': 'bold'})),
-                                        dbc.CardBody([
-                                            html.Div([
-                                                dbc.RadioItems(
-                                                    id="wyv-mode",
-                                                    options=[
-                                                        {"label": "Cumulative", "value": "cumulative"},
-                                                        {"label": "Daily", "value": "daily"},
-                                                    ],
-                                                    value="cumulative",
-                                                    className="btn-group rail-segmented",
-                                                    inputClassName="btn-check",
-                                                    labelClassName="btn btn-outline-secondary btn-sm",
-                                                    labelCheckedClassName="active",
-                                                ),
-                                                dbc.RadioItems(
-                                                    id="wyv-unit",
-                                                    options=[
-                                                        {"label": "kaf", "value": "kaf"},
-                                                        {"label": "cfs-days", "value": "cfs-days"},
-                                                    ],
-                                                    value="kaf",
-                                                    className="btn-group rail-segmented",
-                                                    inputClassName="btn-check",
-                                                    labelClassName="btn btn-outline-secondary btn-sm",
-                                                    labelCheckedClassName="active",
-                                                ),
-                                            ], className="d-flex gap-2 mb-2"),
-                                            dcc.Graph(id="wyv-graph", config={"displaylogo": False}),
-                                        ]),
-                                    ], className="mb-3"),
-                                ],
-                            ),
-                        ],
-                    ),
+                    *analysis_section(VERIFICATION_ENABLED),
                 ], className="detail-scroll"),
             ], id="detail-panel", className="detail-panel"),
         ], id="workspace", className="workspace")
@@ -1775,6 +1826,10 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
     resid_cast_data = data_manager.get_resid_cast_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
     blended_data = data_manager.get_blended_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
     ensemble_data = data_manager.get_ensemble_forecasts(selected_gauge, display_unit=flow_unit)
+    # Recent-performance overlay: fetched only when its plot option is ticked.
+    recent_verification = None
+    if 'recent_performance' in (plot_options or []):
+        recent_verification = data_manager.get_recent_verification(selected_gauge)
 
     # ── Water year plot: fast vs full-history paths ───────────────────────
     fast_fig_dict = None
@@ -1825,6 +1880,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     blended_data=blended_data,
                     ensemble_data=ensemble_data,
                     unit=flow_unit,
+                    recent_verification=recent_verification,
                 )
                 fast_fig_dict = wy_fig.to_dict()
             else:
@@ -1875,6 +1931,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                     blended_data=blended_data,
                     ensemble_data=ensemble_data,
                     unit=flow_unit,
+                    recent_verification=recent_verification,
                 )
                 now_iso = datetime.now().isoformat()
                 cache_meta = {'cached': False, 'generated_at': now_iso, 'age_seconds': 0}
@@ -2077,6 +2134,30 @@ def render_annual_summary(requested, flow_unit, dark_mode, selected_gauge, gauge
             ))
 
     return cards
+
+
+# ── Forecast verification tab (lazy: nothing is fetched until it is opened) ───
+
+def render_verification(active_tab, selected_gauge, flow_unit, dark_mode):
+    """Fill the Forecast verification tab for the selected gauge."""
+    from dash.exceptions import PreventUpdate
+    from usgs_dashboard.components.verification_panel import build_verification_panel
+    if active_tab != 'tab-verification' or not selected_gauge:
+        raise PreventUpdate
+    result = data_manager.get_recent_verification(selected_gauge)
+    return build_verification_panel(result, unit=flow_unit or 'cfs', dark_mode=bool(dark_mode))
+
+
+if VERIFICATION_ENABLED:
+    # Registered only with the tabs in the layout; test_layout_ids rejects a
+    # callback whose ids the layout does not have.
+    app.callback(
+        Output('verification-container', 'children'),
+        [Input('detail-analysis-tabs', 'active_tab'),
+         Input('selected-gauge-store', 'data'),
+         Input('flow-unit-store', 'data'),
+         Input('dark-mode-store', 'data')],
+    )(render_verification)
 
 
 # ── Water Year Volume card (observed; independent of the cfs/cms toggle) ──────
