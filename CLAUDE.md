@@ -197,6 +197,38 @@ pytest -v -s tests/test_data_manager.py   # Specific file
 
 ---
 
+## Recent Forecast Verification (experimental, `USE_RECENT_VERIFICATION`)
+
+Plan, requirements and interfaces: `docs/superpowers/plans/2026-12-24-recent-forecast-verification.md`.
+Off by default; with the flag off the layout and callbacks are exactly as before.
+
+- **What it is:** a per-gauge, last-14-days comparison of NWRFC, ResidCast and ECMWF-Mamba against
+  daily-mean observations. A lazily loaded "Forecast verification" tab (scorecard, per-lead bars,
+  issue-date × lead error grid, Mamba band coverage) and a "Show recent forecast performance" plot
+  option (per-model mean-over-leads line plus one min–max band).
+- **Data flow:** `resid_cast/recent_verification_client.py` fetches raw payloads (verification API
+  `/daily/*` for NWRFC, resid-cast `/forecasts/?limit=20`, precip-runoff-cast `/issues/`) →
+  `utils/forecast_verification.py` (pure: normalise, pair, score) →
+  `data_manager.get_recent_verification()` (hourly cache, per-source failure handling) →
+  `components/verification_panel.py` and `viz_manager.add_recent_performance_overlay()`.
+- **Lead is each source's own lead number.** ECMWF-Mamba's lead 1 is valid on its issue date; NWRFC's
+  and ResidCast's the day after. `LEAD_OFFSET` encodes this; a single "valid − issue" rule would pair
+  Mamba against an NWRFC run issued about a day later. Only leads 1–8 are used (1–7 in practice).
+- **Scores come from (run, lead) pairs on the matched sample, never from the flattened line.** The
+  overlay line averages over leads and has a smaller error than any forecast actually issued.
+- **No NSE/KGE/R² here.** Two weeks at one gauge is too small a sample; the tab links to the
+  verification app. Skill needs 10 valid dates and carries a 3-day block-bootstrap interval that is
+  still too narrow at this sample size — the tab says so. Do not add a "best model" label.
+- **Stage-as-discharge cutoff:** `config/stage_as_discharge_gauges.json` drops NWRFC and ResidCast
+  forecasts issued before 2026-12-18 (ARCHITECTURE.md §6.19) at every NWRFC gauge. Safe to switch
+  off (`apply_to_all: false`) after about 2027-01-02.
+- **The error grid uses a date y-axis on purpose.** plotly.js fails to draw these heatmaps on an
+  ordered category axis, and no Python-side test can see that — check figure changes in a browser.
+- **Not done:** the plot option lives in the filter rail, so it is unreachable on `/station/<id>`
+  pages; no network-wide scoreboard; the blended forecast has no run history to verify.
+- **Local run:** the dev `.env` points `RESID_CAST_API_URL` at the SSO-walled host, which answers
+  with a sign-in page; use `http://127.0.0.1:8001` to see ResidCast scores locally.
+
 ## ResidCast Forecast Integration
 
 The dashboard displays bias-corrected forecasts from the resid-cast service alongside raw NWRFC/CHPS forecasts for stations that have trained model artifacts.

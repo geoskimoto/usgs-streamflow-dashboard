@@ -223,11 +223,13 @@ def error_grid_figure(summary: dict, dark_mode: bool = False) -> go.Figure:
             meta={"model": model},
         ), row=1, col=col)
         fig.update_xaxes(title_text="Lead (days)", dtick=1, row=1, col=col)
-    # One shared, newest-at-top date axis even though each grid holds only its own dates.
-    fig.update_yaxes(
-        type="category", categoryorder="array",
-        categoryarray=[pd.Timestamp(d).strftime("%Y-%m-%d") for d in reversed(all_dates)],
-    )
+    # One shared date axis, newest at the top, though each grid holds only its
+    # own dates. A real date axis, not an ordered category axis: plotly.js
+    # fails to draw these heatmaps with categoryorder set (found in the browser;
+    # the Python figure is valid either way).
+    fig.update_yaxes(type="date", autorange="reversed", tickformat="%b %-d",
+                     dtick=86400000.0, showgrid=False)
+    fig.update_xaxes(showgrid=False)
     fig.update_yaxes(title_text="Issue date", row=1, col=1)
     fig.update_layout(height=max(260, 26 * len(all_dates) + 130),
                       margin=dict(l=84, r=16, t=40, b=48))
