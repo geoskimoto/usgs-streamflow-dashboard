@@ -45,8 +45,11 @@ SITE = "14187500"
 
 # Legend names every *other* forecast source can produce. The thumbnail must
 # carry none of them — the rest of the stack renders on click (B7).
+# AMENDED Mamba-median 2026-12-26: "ECMWF-Mamba" removed. The thumbnail may now
+# carry the ECMWF-Mamba median (and only the median) — that rule is specified in
+# tests/test_png_thumbnail_mamba_median.py.
 OTHER_SOURCE_FRAGMENTS = (
-    "ECMWF-Mamba", "ResidCast", "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
+    "ResidCast", "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
 )
 
 
@@ -137,6 +140,12 @@ def _dm(runs) -> MagicMock:
 
     Every other forecast accessor returns a real run, so "the thumbnail carries
     one trace" cannot be an artefact of empty mocks.
+
+    AMENDED Mamba-median 2026-12-26: ``get_ensemble_forecasts`` now returns
+    ``[]`` ("no ECMWF-Mamba run for this station"). The thumbnail builder reads
+    that accessor since the Mamba-median requirement, so its answer is set
+    explicitly here to keep every test in this file about NWRFC alone. The
+    Mamba-present cases live in tests/test_png_thumbnail_mamba_median.py.
     """
     dm = MagicMock()
     dm.get_nwrfc_forecasts.return_value = runs
@@ -144,7 +153,7 @@ def _dm(runs) -> MagicMock:
     other = [_run_issued_pacific(0, 9999.0)]
     dm.get_resid_cast_forecasts.return_value = other
     dm.get_blended_forecasts.return_value = other
-    dm.get_ensemble_forecasts.return_value = other
+    dm.get_ensemble_forecasts.return_value = []
     dm.convert_forecast_runs.return_value = other
     return dm
 
@@ -395,12 +404,18 @@ def test_no_nwrfc_forecast_leaves_the_hydrograph_alone(cache_dirs, monkeypatch):
     assert len(out["figure"].data) > 0, "the hydrograph must still be there"
 
 
+# AMENDED Mamba-median 2026-12-26
 def test_exactly_one_forecast_trace_is_drawn_out_of_five_runs(cache_dirs, monkeypatch):
     """``get_nwrfc_forecasts`` returns up to 5 runs; only one may be drawn.
 
     The interactive figure shows the older runs as legend-toggleable traces.
     A PNG has no legend, so an older run would be an undated line nobody can
     turn off.
+
+    Amended: "exactly one" is now exactly one **NWRFC** trace. Assertions are
+    unchanged — ``_dm`` offers no ECMWF-Mamba run, so NWRFC is still the only
+    stamped forecast here. One NWRFC out of five *alongside* a Mamba median is
+    ``test_t9_the_thumbnail_carries_exactly_two_stamped_forecasts``.
     """
     vm = VisualizationManager()
     _cache_a_base(vm)
@@ -414,8 +429,15 @@ def test_exactly_one_forecast_trace_is_drawn_out_of_five_runs(cache_dirs, monkey
         assert older not in _levels(out["figure"], "NWRFC Forecast")
 
 
+# AMENDED Mamba-median 2026-12-26
 def test_the_thumbnail_carries_no_other_forecast_source(cache_dirs, monkeypatch):
-    """The ensemble, ResidCast and the rest render on click, not in the image."""
+    """ResidCast and the rest render on click, not in the image.
+
+    Amended: the ECMWF-Mamba median is now allowed on the thumbnail, so
+    "ECMWF-Mamba" left ``OTHER_SOURCE_FRAGMENTS`` and the assertion that
+    ``get_ensemble_forecasts`` is never called was removed (the builder must
+    call it). With no Mamba run offered, nothing of that source may appear.
+    """
     vm = VisualizationManager()
     _cache_a_base(vm)
     dm = _dm([_run_issued_pacific(0, 1500.0)])
@@ -425,7 +447,7 @@ def test_the_thumbnail_carries_no_other_forecast_source(cache_dirs, monkeypatch)
     names = " ".join(t.name or "" for t in out["figure"].data)
     for fragment in OTHER_SOURCE_FRAGMENTS:
         assert fragment not in names, f"{fragment} must not be in a thumbnail"
-    assert dm.get_ensemble_forecasts.call_count == 0
+    assert "ECMWF-Mamba" not in names, "no Mamba run was offered for this station"
     assert dm.get_resid_cast_forecasts.call_count == 0
     assert dm.get_blended_forecasts.call_count == 0
 

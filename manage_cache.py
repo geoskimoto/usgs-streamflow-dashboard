@@ -571,6 +571,75 @@ def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
     return True
 
 
+def _add_dated_mamba_median(fig, vm, dm, site_id: str) -> bool:
+    """Draw the ECMWF-Mamba median (q50) on `fig`, with its issue date.
+
+    Returns True if the median was drawn. Only the q50 line goes on a thumbnail:
+    the quantile fan and the mean render when the point is clicked. The line
+    comes from ``viz_manager._add_ensemble_overlay`` -- the drawer the
+    interactive figure uses -- run on a scratch figure, so every guard there
+    (no issue date, missing quantile, negative discharge) applies here and a
+    refused run leaves nothing behind on `fig`.
+
+    As with NWRFC, the trace and its issue-date label are added together:
+    ``png_cache_manager.save`` refuses a forecast trace whose date is not on the
+    image. A stale run is still drawn, under its own date.
+    """
+    import plotly.graph_objects as go
+    from usgs_dashboard.data import png_cache_manager
+    from usgs_dashboard.utils.config import ENSEMBLE_MODEL_NAME
+
+    try:
+        runs = dm.get_ensemble_forecasts(site_id, display_unit='cfs')
+    except Exception as exc:
+        logger.warning(
+            f"  [{site_id}] ECMWF-Mamba fetch failed; thumbnail carries no median: {exc}")
+        return False
+
+    if not isinstance(runs, list) or not runs or not isinstance(runs[0], dict):
+        return False
+
+    entry = runs[0]
+    issue_date = str(
+        (entry.get('run') or {}).get('issue_date') or entry.get('run_date') or '')[:10]
+    if not issue_date:
+        return False
+
+    try:
+        scratch = vm._add_ensemble_overlay(go.Figure(), [entry], unit='cfs')
+    except Exception as exc:
+        logger.warning(
+            f"  [{site_id}] ECMWF-Mamba overlay failed; thumbnail carries no median: {exc}")
+        return False
+
+    median = next(
+        (t for t in (scratch.data if scratch is not None else [])
+         if isinstance(t.name, str) and 'median q50' in t.name),
+        None,
+    )
+    if median is None:
+        logger.debug(f"  [{site_id}] ECMWF-Mamba run {issue_date} drew no median")
+        return False
+
+    median.meta = {png_cache_manager.FORECAST_META_KEY: {
+        'issue_date': issue_date,
+        'source': 'ECMWF-Mamba',
+    }}
+    median.visible = True  # a PNG has no legend to un-hide a trace with
+    label_color = getattr(getattr(median, 'line', None), 'color', None) or '#882255'
+
+    fig.add_trace(median)
+    fig.add_annotation(
+        text=f"{ENSEMBLE_MODEL_NAME} median issued {issue_date}",
+        xref="paper", yref="paper", x=0.02, y=0.87,
+        xanchor="left", yanchor="top", showarrow=False,
+        font=dict(size=10, color=label_color),
+        bgcolor="rgba(255,255,255,0.78)",
+        bordercolor=label_color, borderwidth=1, borderpad=2,
+    )
+    return True
+
+
 def _rebuild_png_one(site_id: str, dm, vm,
                      force: bool) -> tuple[str, str, float, bool]:
     """
@@ -624,6 +693,9 @@ def _rebuild_png_one(site_id: str, dm, vm,
         # One forecast trace, dated, or none at all. Added before the axes are
         # clipped so the y-ceiling below is computed with it on the figure.
         forecast_drawn = _add_dated_nwrfc_forecast(fig, vm, dm, site_id)
+        # Plus the ECMWF-Mamba median, dated the same way (not counted in
+        # forecast_drawn, which reports on the NWRFC pipeline).
+        _add_dated_mamba_median(fig, vm, dm, site_id)
 
         # Compute today as day-of-water-year (1=Oct 1 … 366=Sep 30).
         # The stored figure uses a linear integer x-axis, not dates.
