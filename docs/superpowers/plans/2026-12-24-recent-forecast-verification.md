@@ -104,7 +104,8 @@ Scores (tab)
   why and links to the verification app.
 
 Plot overlay
-- **R18** A "Recent performance" control, default off, adds for each available
+- **R18** A "Recent performance" control, **on by default when verification is
+  enabled** (amended 2026-12-26 at the user's request; was default off), adds for each available
   model a line over the last 14 complete days: for each valid date, the mean of
   that model's forecasts over the leads that **every drawn model** has for that
   date.
@@ -388,8 +389,11 @@ Display names (constant `VERIFICATION_MODEL_NAMES` in `usgs_dashboard/utils/conf
   "tab-verification"`, label "Forecast verification") holds
   `html.Div(id="verification-container")` inside a `dcc.Loading`.
 - `plot-options-checklist` gains the option value `"recent_performance"` (label
-  "Show recent forecast performance"), not selected by default, only when
-  verification is enabled (R18).
+  "Show recent forecast performance"), only when verification is enabled, and
+  then **selected by default** in both sidebars: the default `value` is
+  `["enable_zoom", "show_toolbar", "recent_performance"]`. With verification
+  disabled the default stays `["enable_zoom", "show_toolbar"]` (R18, amended
+  2026-12-26).
 - Callback `render_verification(active_tab, selected_gauge, flow_unit, dark_mode)`
   → `verification-container.children`: raises `PreventUpdate` unless
   `active_tab == "tab-verification"` and a gauge is selected (so nothing is

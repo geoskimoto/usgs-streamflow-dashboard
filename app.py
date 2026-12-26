@@ -272,6 +272,14 @@ def _plot_option_items(labels):
     return options
 
 
+def _plot_option_defaults():
+    """Default checklist selection; the recent-performance overlay is on when enabled (R18)."""
+    defaults = ["enable_zoom", "show_toolbar"]
+    if VERIFICATION_ENABLED:
+        defaults.append("recent_performance")
+    return defaults
+
+
 def create_header():
     """Slim sticky top bar: brand, view switch, flow-date picker, filter and theme toggles.
 
@@ -402,7 +410,7 @@ def create_sidebar():
                     id="plot-options-checklist",
                     options=_plot_option_items(
                         ["🔍 Enable plot zoom & pan", "📱 Responsive sizing", "🖼️ Show plot toolbar"]),
-                    value=["enable_zoom", "show_toolbar"],  # Default options
+                    value=_plot_option_defaults(),
                     className="mb-3"
                 ),
             ])
@@ -503,7 +511,7 @@ def create_public_sidebar():
                 id="plot-options-checklist",
                 options=_plot_option_items(
                     ["Enable plot zoom & pan", "Responsive sizing", "Show plot toolbar"]),
-                value=["enable_zoom", "show_toolbar"],
+                value=_plot_option_defaults(),
                 className="rail-checklist",
             ),
         ], className="rail-section"),

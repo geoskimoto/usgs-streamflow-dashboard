@@ -250,14 +250,96 @@ class TestServedLayout:
     # SPEC QUESTION: 4c says `plot-options-checklist` gains "recent_performance"
     # "only when verification is enabled" but names no function that builds the
     # options and no switch a test can flip (the sidebar builders take no
-    # argument). The three tests below pin what can be pinned from the layout:
-    # the option, if present, has the documented label, is never preselected,
-    # and appears exactly when the tabs do.
+    # argument). So, as elsewhere in this file, "verification is enabled" is
+    # read off the served layout: it is enabled exactly when the tabs are
+    # served. The flag-on tests skip when the tabs are absent and the flag-off
+    # tests skip when they are present; run the file both ways.
+    #
+    # AMENDED R18 2026-12-26: the option was "offered but never preselected".
+    # R18 / 4c now say it is selected by default whenever verification is
+    # enabled, in both sidebars (default value
+    # ["enable_zoom", "show_toolbar", "recent_performance"]), and that with
+    # verification disabled it is not offered and the default stays
+    # ["enable_zoom", "show_toolbar"]. This replaces
+    # test_r18_recent_performance_is_never_selected_by_default and the
+    # "not in value" half of test_r18_option_is_offered_exactly_when_the_tabs_are_shown.
+    CHECKLIST_SOURCES = ["create_public_sidebar", "create_sidebar", "served_layout"]
+
+    @staticmethod
+    def _verification_enabled(layout) -> bool:
+        return "detail-analysis-tabs" in set(_all_ids(layout))
+
+    @staticmethod
+    def _checklists(source, layout) -> list:
+        """Every `plot-options-checklist` in a sidebar builder's output or the served layout."""
+        tree = layout if source == "served_layout" else getattr(app_module, source)()
+        found = [c for c in h.walk(tree) if getattr(c, "id", None) == "plot-options-checklist"]
+        assert found, f"{source} must contain a plot-options-checklist"
+        return found
+
+    # AMENDED R18 2026-12-26
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_flag_on_recent_performance_is_selected_by_default(self, layout, source):
+        if not self._verification_enabled(layout):
+            pytest.skip("verification tabs are not in the served layout (feature disabled)")
+        for checklist in self._checklists(source, layout):
+            value = list(checklist.value or [])
+            assert OPTION_VALUE in value
+            assert "enable_zoom" in value and "show_toolbar" in value
+
+    # AMENDED R18 2026-12-26
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_flag_on_default_value_is_exactly_the_documented_list(self, layout, source):
+        if not self._verification_enabled(layout):
+            pytest.skip("verification tabs are not in the served layout (feature disabled)")
+        for checklist in self._checklists(source, layout):
+            assert list(checklist.value) == ["enable_zoom", "show_toolbar", OPTION_VALUE]
+
+    # AMENDED R18 2026-12-26
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_flag_on_option_is_offered(self, layout, source):
+        if not self._verification_enabled(layout):
+            pytest.skip("verification tabs are not in the served layout (feature disabled)")
+        for checklist in self._checklists(source, layout):
+            assert _option_values(checklist).count(OPTION_VALUE) == 1
+
+    # AMENDED R18 2026-12-26
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_flag_off_option_is_neither_offered_nor_selected(self, layout, source):
+        if self._verification_enabled(layout):
+            pytest.skip("verification tabs are in the served layout (feature enabled)")
+        for checklist in self._checklists(source, layout):
+            assert OPTION_VALUE not in _option_values(checklist)
+            assert OPTION_VALUE not in (checklist.value or [])
+
+    # AMENDED R18 2026-12-26
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_flag_off_default_value_is_exactly_zoom_and_toolbar(self, layout, source):
+        if self._verification_enabled(layout):
+            pytest.skip("verification tabs are in the served layout (feature enabled)")
+        for checklist in self._checklists(source, layout):
+            assert list(checklist.value) == ["enable_zoom", "show_toolbar"]
+
+    # AMENDED R18 2026-12-26: holds whichever way the flag is set.
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_default_value_only_contains_offered_options(self, layout, source):
+        for checklist in self._checklists(source, layout):
+            value = list(checklist.value or [])
+            assert set(value) <= set(_option_values(checklist))
+            assert len(value) == len(set(value)), "no option is selected twice"
+
+    # AMENDED R18 2026-12-26: selection and offering go together, either way.
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_option_is_selected_exactly_when_verification_is_enabled(self, layout, source):
+        enabled = self._verification_enabled(layout)
+        for checklist in self._checklists(source, layout):
+            assert (OPTION_VALUE in (checklist.value or [])) == enabled
+
+    # Kept from the pre-amendment test: the three long-standing options stay offered.
     @pytest.mark.parametrize("builder", ["create_public_sidebar", "create_sidebar"])
-    def test_r18_recent_performance_is_never_selected_by_default(self, builder):
+    def test_r18_existing_plot_options_are_still_offered(self, builder):
         checklist = h.find_by_id(getattr(app_module, builder)(), "plot-options-checklist")
         assert checklist is not None
-        assert OPTION_VALUE not in (checklist.value or [])
         assert {"enable_zoom", "responsive", "show_toolbar"} <= set(_option_values(checklist))
 
     @pytest.mark.parametrize("builder", ["create_public_sidebar", "create_sidebar"])
@@ -267,12 +349,14 @@ class TestServedLayout:
         if OPTION_VALUE in labels:
             assert labels[OPTION_VALUE] == OPTION_LABEL
 
-    def test_r18_option_is_offered_exactly_when_the_tabs_are_shown(self, layout):
-        checklist = h.find_by_id(layout, "plot-options-checklist")
-        assert checklist is not None
-        enabled = "detail-analysis-tabs" in set(_all_ids(layout))
-        assert (OPTION_VALUE in _option_values(checklist)) == enabled
-        assert OPTION_VALUE not in (checklist.value or [])
+    # AMENDED R18 2026-12-26: the "never in the default value" assertion is gone
+    # (see the flag-on / flag-off tests above); the offering rule is unchanged
+    # and now covers both sidebars as well as the served layout.
+    @pytest.mark.parametrize("source", CHECKLIST_SOURCES)
+    def test_r18_option_is_offered_exactly_when_the_tabs_are_shown(self, layout, source):
+        enabled = self._verification_enabled(layout)
+        for checklist in self._checklists(source, layout):
+            assert (OPTION_VALUE in _option_values(checklist)) == enabled
 
 
 # ===========================================================================
