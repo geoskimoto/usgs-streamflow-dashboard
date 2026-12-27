@@ -6,7 +6,7 @@ in the Pacific Northwest (Oregon, Washington, Idaho).
 """
 
 import dash
-from dash import dcc, html, Input, Output, State, callback_context, no_update, ALL
+from dash import dcc, html, Input, Output, State, callback_context, no_update, ALL, MATCH
 import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 import pandas as pd
@@ -2166,6 +2166,30 @@ if VERIFICATION_ENABLED:
          Input('flow-unit-store', 'data'),
          Input('dark-mode-store', 'data')],
     )(render_verification)
+
+    # Metric and axis-scale switches: the panel already holds every figure, so
+    # the browser swaps them without another server call (plan 4e, B8).
+    app.clientside_callback(
+        """
+        function(metric, figures) {
+            return (figures && figures[metric]) || window.dash_clientside.no_update;
+        }
+        """,
+        Output({'type': 'verification-lead-bars', 'index': MATCH}, 'figure'),
+        Input({'type': 'verification-metric', 'index': MATCH}, 'value'),
+        State({'type': 'verification-metric-figures', 'index': MATCH}, 'data'),
+    )
+    app.clientside_callback(
+        """
+        function(scales, stores) {
+            var figures = stores && stores[0] && stores[0][scales && scales[0]];
+            return figures || window.dash_clientside.no_update;
+        }
+        """,
+        Output({'type': 'verification-scatter', 'index': ALL}, 'figure'),
+        Input({'type': 'verification-scatter-scale', 'index': ALL}, 'value'),
+        State({'type': 'verification-scatter-figures', 'index': ALL}, 'data'),
+    )
 
 
 # ── Water Year Volume card (observed; independent of the cfs/cms toggle) ──────

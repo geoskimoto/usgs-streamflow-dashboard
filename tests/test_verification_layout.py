@@ -478,7 +478,8 @@ class TestRenderVerificationActive:
         assert dm.get_recent_verification.call_count == 1
         assert _called_site(dm) == "12027500"
         ids = h.tree_ids(out)
-        for cid in ("verification-scorecard", "verification-lead-bars",
+        # AMENDED 4e 2026-12-27: the lead-bars id is a dict (B6).
+        for cid in ("verification-scorecard", h.id_key(h.LEAD_BARS_ID),
                     "verification-error-grid", "verification-coverage"):
             assert cid in ids
         assert "Observations are provisional" in h.tree_text(out)
@@ -490,7 +491,8 @@ class TestRenderVerificationActive:
         with patch("app.data_manager", dm):
             out = app_module.render_verification("tab-verification", "12027500",
                                                  flow_unit, dark_mode)
-        fig = go.Figure(h.find_by_id(out, "verification-lead-bars").figure)
+        # AMENDED 4e 2026-12-27: dict id (B6).
+        fig = go.Figure(h.find_by_id(out, h.LEAD_BARS_ID).figure)
         titles = {(fig.layout[k].title.text or "") for k in fig.layout
                   if k.startswith("yaxis") and fig.layout[k].title}
         assert title in titles
@@ -501,7 +503,8 @@ class TestRenderVerificationActive:
         dm = _mock_dm(h.make_result(fv, h.three_model_pairs()))
         with patch("app.data_manager", dm):
             out = app_module.render_verification("tab-verification", "12027500", None, None)
-        fig = go.Figure(h.find_by_id(out, "verification-lead-bars").figure)
+        # AMENDED 4e 2026-12-27: dict id (B6).
+        fig = go.Figure(h.find_by_id(out, h.LEAD_BARS_ID).figure)
         titles = {(fig.layout[k].title.text or "") for k in fig.layout
                   if k.startswith("yaxis") and fig.layout[k].title}
         assert "MAE (cfs)" in titles

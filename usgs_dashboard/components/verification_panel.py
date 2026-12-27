@@ -6,8 +6,8 @@ in cfs and are converted here for display only. Specification:
 docs/superpowers/plans/2026-12-24-recent-forecast-verification.md, section 4c.
 
 The wording is part of the feature. Two weeks at one gauge is a small, serially
-correlated sample, so every number carries its n, nothing is labelled a winner,
-and NSE/KGE/R-squared are deliberately absent.
+correlated sample, so every number carries its n and nothing is labelled a winner.
+NSE and KGE are offered per lead with a caveat (section 4e); R-squared is absent.
 """
 from __future__ import annotations
 
@@ -23,6 +23,7 @@ from plotly.subplots import make_subplots
 
 from ..utils import plot_theme
 from ..utils.config import VERIFICATION_MODEL_NAMES
+from ..utils.forecast_verification import MIN_PAIRS
 from ..utils.units import convert_flow, unit_label
 
 logger = logging.getLogger(__name__)
@@ -36,6 +37,16 @@ NO_FORECASTS_MESSAGE = "No forecasts are verified for this gauge."
 INTERVAL_CAVEAT = (
     "Intervals are indicative; with about two weeks of data they tend to be too narrow."
 )
+NSE_KGE_CAVEAT = (
+    "NSE and KGE: 1 is perfect. NSE compares against the observed mean of these two weeks, "
+    "which no forecaster knew in advance. With so few pairs, one event or a run of steady flow "
+    "can dominate both, so read them alongside MAE. On KGE, forecasting the observed mean scores "
+    "about −0.41 by convention, not 0. Both are undefined, and no bar is drawn, when the "
+    "observed flow was constant. Bars reaching the bottom edge go below −2."
+)
+_METRIC_OPTIONS = (("mae_bias", "MAE and bias"), ("rmse", "RMSE"), ("nse", "NSE"), ("kge", "KGE"))
+_LEAD_METRICS = {"rmse": ("rmse_cfs", "RMSE"), "nse": ("nse", "NSE"), "kge": ("kge", "KGE")}
+_EFFICIENCY_FLOOR = -2.0   # NSE/KGE axis never goes lower, so one bad lead can't flatten the rest
 _DASH = "—"
 
 
@@ -142,6 +153,25 @@ def coverage_rows(summary: dict) -> list:
 
 # ── figures ──────────────────────────────────────────────────────────────────
 
+def _label_leads(fig: go.Figure, summary: dict) -> None:
+    """Write each lead's matched sample size under its tick (B3).
+
+    n is the same for every model because the sample is matched. Leads with too
+    few pairs to draw keep their tick, which is what explains the missing bar.
+    """
+    n_by_lead: dict = {}
+    for model in _models(summary):
+        scores = summary.get("lead_scores", {}).get(model)
+        if scores is not None and len(scores):
+            for lead, n in scores["n_pairs"].items():
+                n_by_lead[int(lead)] = max(int(n), n_by_lead.get(int(lead), 0))
+    leads = sorted(lead for lead, n in n_by_lead.items() if n > 0)
+    if leads:
+        fig.update_xaxes(tickmode="array", tickvals=leads,
+                         ticktext=[f"{lead}<br>n={n_by_lead[lead]}" for lead in leads],
+                         range=[leads[0] - 0.5, leads[-1] + 0.5])
+
+
 def lead_bars_figure(summary: dict, unit: str = "cfs", dark_mode: bool = False) -> go.Figure:
     """MAE (top) and bias (bottom) by lead day, one bar group per model."""
     fig = make_subplots(rows=2, cols=1, shared_xaxes=True, vertical_spacing=0.08)
@@ -151,7 +181,8 @@ def lead_bars_figure(summary: dict, unit: str = "cfs", dark_mode: bool = False) 
         scores = summary.get("lead_scores", {}).get(model)
         if scores is None or not len(scores):
             continue
-        scores = scores[scores["sufficient"].astype(bool)]
+        scores = scores[scores["sufficient"].astype(bool)
+                        & scores[["mae_cfs", "bias_cfs"]].notna().all(axis=1)]
         leads = [int(l) for l in scores.index]
         pbias = [_num(v) for v in scores["pbias_pct"]]
         n_text = [f"{int(n)} pairs" for n in scores["n_pairs"]]
@@ -170,10 +201,122 @@ def lead_bars_figure(summary: dict, unit: str = "cfs", dark_mode: bool = False) 
             ), row=row, col=1)
     fig.update_yaxes(title_text=f"MAE ({label})", row=1, col=1)
     fig.update_yaxes(title_text=f"Bias ({label})", zeroline=True, row=2, col=1)
-    fig.update_xaxes(title_text="Lead (days)", dtick=1, row=2, col=1)
-    fig.update_layout(barmode="group", height=420, margin=dict(l=56, r=16, t=30, b=48),
+    fig.update_xaxes(title_text="Lead (days)", row=2, col=1)
+    _label_leads(fig, summary)
+    fig.update_layout(barmode="group", height=420, margin=dict(l=56, r=16, t=30, b=64),
                       legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
     return plot_theme.apply_theme(fig, bool(dark_mode))
+
+
+def lead_metric_figure(summary: dict, metric: str, unit: str = "cfs",
+                       dark_mode: bool = False) -> go.Figure:
+    """RMSE, NSE or KGE by lead day, one bar per model (B4)."""
+    if metric not in _LEAD_METRICS:
+        raise ValueError(f"metric must be one of {sorted(_LEAD_METRICS)}, got {metric!r}")
+    column, title = _LEAD_METRICS[metric]
+    in_flow_units = metric == "rmse"
+    label = unit_label(unit)
+    colors = plot_theme.verification_colors(bool(dark_mode))
+    fig = go.Figure()
+    drawn: list = []
+    for model in _models(summary):
+        scores = summary.get("lead_scores", {}).get(model)
+        if scores is None or not len(scores):
+            continue
+        scores = scores[scores["sufficient"].astype(bool) & scores[column].notna()]
+        values = scores[column].astype(float).values
+        if in_flow_units:
+            values = convert_flow(values, "cfs", unit)
+        values = [float(v) for v in values]
+        drawn += values
+        value_text = f"%{{y:,.1f}} {label}" if in_flow_units else "%{y:.2f}"
+        fig.add_trace(go.Bar(
+            x=[int(l) for l in scores.index], y=values, name=_name(model),
+            marker_color=colors.get(model),
+            customdata=[[f"{int(n)} pairs"] for n in scores["n_pairs"]],
+            hovertemplate=(f"{_name(model)}<br>Lead %{{x}} d<br>{title}: {value_text}"
+                           "<br>%{customdata[0]}<extra></extra>"),
+            meta={"model": model, "metric": title},
+        ))
+    fig.update_yaxes(title_text=f"{title} ({label})" if in_flow_units else title, zeroline=True)
+    if not in_flow_units:
+        lowest = min(drawn, default=0.0) - 0.1
+        fig.update_yaxes(range=[min(-0.1, max(_EFFICIENCY_FLOOR, lowest)), 1])
+    fig.update_xaxes(title_text="Lead (days)")
+    _label_leads(fig, summary)
+    fig.update_layout(barmode="group", height=420, margin=dict(l=56, r=16, t=30, b=64),
+                      showlegend=True,
+                      legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0))
+    return plot_theme.apply_theme(fig, bool(dark_mode))
+
+
+def scatter_figures(summary: dict, unit: str = "cfs", dark_mode: bool = False,
+                    log: bool = False) -> dict:
+    """Observed vs forecast on the matched sample, one square-ranged figure per model (B5).
+
+    Every figure has the same range on both axes, so the panels can be compared
+    by eye and the 1:1 line is the diagonal. On log axes, pairs with a
+    non-positive value cannot be drawn and are left out.
+    """
+    matched = (summary or {}).get("matched") or {}
+    label = unit_label(unit)
+    points = {}
+    for model in _models(summary):
+        pairs = matched.get(model)
+        if pairs is None or not len(pairs):
+            continue
+        points[model] = pd.DataFrame({
+            "lead": pairs["lead"].astype(int).values,
+            "issued": [pd.Timestamp(d).strftime("%Y-%m-%d") for d in pairs["issue_date"]],
+            "valid": [pd.Timestamp(d).strftime("%Y-%m-%d") for d in pairs["valid_date"]],
+            "x": convert_flow(pairs["observed_cfs"].astype(float).values, "cfs", unit),
+            "y": convert_flow(pairs["forecast_cfs"].astype(float).values, "cfs", unit),
+        })
+        if log:
+            p = points[model]
+            points[model] = p[(p["x"] > 0) & (p["y"] > 0)]
+    if not points:
+        return {}
+
+    values = [v for p in points.values() for v in (*p["x"], *p["y"])] or [1.0, 10.0]
+    lo, hi = min(values), max(values)
+    if log:
+        lo, hi = lo / 1.15, hi * 1.15
+        axis_range = [math.log10(lo), math.log10(hi)]
+    else:
+        pad = 0.05 * (hi - lo) or 0.05 * abs(hi) or 1.0
+        lo, hi = lo - pad, hi + pad
+        axis_range = [lo, hi]
+
+    figures = {}
+    for model, p in points.items():
+        fig = go.Figure(go.Scatter(
+            x=[lo, hi], y=[lo, hi], mode="lines", name="1:1", hoverinfo="skip",
+            line=dict(color="#8A97A6", dash="dash", width=1),
+        ))
+        for lead, g in p.groupby("lead"):
+            fig.add_trace(go.Scatter(
+                x=[float(v) for v in g["x"]], y=[float(v) for v in g["y"]],
+                mode="markers", name=f"Lead {lead}",
+                marker=dict(color=plot_theme.verification_lead_color(lead, bool(dark_mode)),
+                            size=8, opacity=0.8),
+                customdata=g[["issued", "valid"]].values.tolist(),
+                hovertemplate=(
+                    f"{_name(model)}, lead {lead} d<br>Issued %{{customdata[0]}}, "
+                    "valid %{customdata[1]}"
+                    f"<br>Observed: %{{x:,.1f}} {label}<br>Forecast: %{{y:,.1f}} {label}"
+                    "<extra></extra>"),
+                meta={"model": model, "lead": int(lead)},
+            ))
+        axis_type = "log" if log else "linear"
+        fig.update_xaxes(title_text=f"Observed ({label})", type=axis_type, range=axis_range)
+        fig.update_yaxes(title_text=f"Forecast ({label})", type=axis_type, range=axis_range)
+        fig.update_layout(
+            title=dict(text=_name(model), font=dict(size=14)), height=430, showlegend=True,
+            margin=dict(l=64, r=16, t=40, b=48),
+            legend=dict(orientation="h", yanchor="top", y=-0.2, xanchor="center", x=0.5))
+        figures[model] = plot_theme.apply_theme(fig, bool(dark_mode))
+    return figures
 
 
 def error_grid_figure(summary: dict, dark_mode: bool = False) -> go.Figure:
@@ -265,6 +408,51 @@ def _outage_alerts(models_info: dict) -> list:
     ]
 
 
+def _lead_metric_controls(summary: dict, unit: str, dark_mode: bool, graph_config: dict) -> list:
+    """Metric dropdown plus the lead bars; app.py swaps the stored figure in the browser (B6)."""
+    figures = {"mae_bias": lead_bars_figure(summary, unit, dark_mode)}
+    figures.update({m: lead_metric_figure(summary, m, unit, dark_mode) for m in _LEAD_METRICS})
+    return [
+        dcc.Dropdown(
+            id={"type": "verification-metric", "index": "lead"},
+            options=[{"label": text, "value": value} for value, text in _METRIC_OPTIONS],
+            value="mae_bias", clearable=False, searchable=False,
+            persistence=True, persistence_type="session",
+            style={"maxWidth": "260px"}, className="mb-2",
+        ),
+        dcc.Store(id={"type": "verification-metric-figures", "index": "lead"}, data=figures),
+        dcc.Graph(id={"type": "verification-lead-bars", "index": "lead"},
+                  config=graph_config, figure=figures["mae_bias"]),
+        html.P(f"n = matched pairs; a lead with fewer than {MIN_PAIRS} is not drawn.",
+               className="rail-hint mb-1"),
+        html.P(NSE_KGE_CAVEAT, className="rail-hint mb-0"),
+    ]
+
+
+def _scatter_controls(summary: dict, unit: str, dark_mode: bool, graph_config: dict) -> list:
+    """Linear/log switch plus one scatter per model; stacked on phones (B7)."""
+    linear = scatter_figures(summary, unit, dark_mode)
+    if not linear:
+        return [html.P("No matched forecast pairs yet.", className="mb-0")]
+    log = scatter_figures(summary, unit, dark_mode, log=True)
+    return [
+        dbc.RadioItems(
+            id={"type": "verification-scatter-scale", "index": "all"},
+            options=[{"label": "Linear", "value": "linear"}, {"label": "Log", "value": "log"}],
+            value="linear", inline=True, className="mb-2",
+        ),
+        dcc.Store(id={"type": "verification-scatter-figures", "index": "all"},
+                  data={"linear": list(linear.values()), "log": list(log.values())}),
+        dbc.Row([
+            dbc.Col(dcc.Graph(id={"type": "verification-scatter", "index": model},
+                              config=graph_config, figure=fig), xs=12, lg=True)
+            for model, fig in linear.items()
+        ]),
+        html.P("Points above the dashed 1:1 line are over-forecasts. Log axes leave out zero "
+               "and negative flows.", className="rail-hint mb-0"),
+    ]
+
+
 def build_verification_panel(result: dict, unit: str = "cfs", dark_mode: bool = False) -> list:
     """Dash components for the Forecast verification tab."""
     status = (result or {}).get("status")
@@ -335,8 +523,7 @@ def build_verification_panel(result: dict, unit: str = "cfs", dark_mode: bool = 
                 "interval; above 0 beats the reference. Skill needs at least 10 valid dates. "
                 + INTERVAL_CAVEAT, className="rail-hint mb-1"),
             html.P([
-                "NSE, KGE and R² are not shown: the sample is too small for them to mean "
-                "anything. Long-window skill is in the ",
+                "Long-window skill is in the ",
                 html.A("forecast verification app", href=VERIFY_URL, target="_blank",
                        rel="noopener"),
                 ".",
@@ -347,8 +534,13 @@ def build_verification_panel(result: dict, unit: str = "cfs", dark_mode: bool = 
     # Per-lead bars
     out.append(dbc.Card([
         dbc.CardHeader(html.Div("Error by lead day (matched sample)", style={"fontWeight": "bold"})),
-        dbc.CardBody(dcc.Graph(id="verification-lead-bars", config=graph_config,
-                               figure=lead_bars_figure(summary, unit, dark_mode))),
+        dbc.CardBody(_lead_metric_controls(summary, unit, dark_mode, graph_config)),
+    ], className="mb-3"))
+
+    # Observed vs forecast
+    out.append(dbc.Card([
+        dbc.CardHeader(html.Div("Observed vs forecast (matched sample)", style={"fontWeight": "bold"})),
+        dbc.CardBody(_scatter_controls(summary, unit, dark_mode, graph_config)),
     ], className="mb-3"))
 
     # Error grid

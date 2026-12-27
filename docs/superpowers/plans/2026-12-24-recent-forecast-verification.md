@@ -100,8 +100,8 @@ Scores (tab)
 - **R17** An error grid per model: issue date × lead, value = signed percent
   error. Diverging scale centred on zero and clamped at ±100%; hover shows the
   true percent and the cfs error. Cells with no pair, or with observed ≤ 0, are
-  visibly empty rather than zero. NSE, KGE and R² are not reported; the tab says
-  why and links to the verification app.
+  visibly empty rather than zero. (NSE and KGE were left out of the first
+  version; amended 2026-12-27, see §4e. R² is still not reported.)
 
 Plot overlay
 - **R18** A "Recent performance" control, **on by default when verification is
@@ -444,6 +444,73 @@ earlier text, this section wins.
   inside the interval.
 - **A8 Missing forecast values.** A row whose forecast is null or NaN is skipped
   by the normalisers and by `build_pairs`; it does not reject the run.
+
+### 4e. NSE/KGE by lead and the scatter (approved by the user 2026-12-27)
+
+Where these conflict with R17, §4c or the text of §4, these apply.
+
+- **B1 Shared metric definition.** `usgs_dashboard/utils/shared_metrics.py` holds
+  `nse(observed, predicted)` and `kge(observed, predicted)` copied **verbatim** from
+  resid-cast's `evaluation/metrics.py` (the project-wide definition). A copy, not a
+  path import, because the dashboard is deployed under another user. A parity test
+  compares the function source with the resid-cast checkout and skips when that
+  checkout is absent.
+- **B2 Lead scores.** `lead_scores` gains float columns `nse` and `kge`, per lead,
+  on the pairs it is given. NaN when the lead has fewer than `MIN_PAIRS` pairs or
+  the metric is undefined (e.g. constant observations). Existing columns are
+  unchanged. `bucket_scores` and `skill_scores` do not gain them.
+- **B3 Sample size on the axis.** In every per-lead bar figure the lead axis tick
+  for a lead reads `"<lead><br>n=<pairs>"` for each lead 1–8 with at least one
+  matched pair, including a lead with too few pairs to draw, so a missing bar is
+  explained. (n is the same for every model: the sample is matched.) Bar x values
+  stay the numeric leads. Applies to `lead_bars_figure` too.
+- **B4 `lead_metric_figure(summary, metric, unit="cfs", dark_mode=False)`**, `metric`
+  in `"rmse"`, `"nse"`, `"kge"`; `ValueError` otherwise. One panel, one bar trace
+  per model named with the display name, `meta={"model", "metric"}` with metric
+  `"RMSE"`/`"NSE"`/`"KGE"`. y title `"RMSE (<unit>)"`, `"NSE"`, `"KGE"`; x title
+  "Lead (days)". RMSE converts with the unit, NSE/KGE do not. Undefined or
+  insufficient leads are not drawn. NSE/KGE y range: top 1; bottom is the smallest
+  drawn value less a small margin, but never below −2 (and never above −0.1), so
+  one blown lead cannot flatten the rest. Trace y and hover keep the true value.
+- **B5 `scatter_figures(summary, unit="cfs", dark_mode=False, log=False) -> dict`**
+  `{model key: go.Figure}` in model order, for models with matched pairs; `{}` when
+  there are none. x = observed, y = forecast, from `summary["matched"]` only. One
+  marker trace per lead present, named `"Lead <n>"`, `meta={"model", "lead"}`,
+  coloured from a sequential colourblind-safe scale so that a lead has the same
+  colour in every model's figure whichever leads are present; plus one dashed line
+  trace named `"1:1"`. x and y ranges are equal, and identical across the models,
+  and contain every point. Axis titles "Observed (<unit>)" and "Forecast (<unit>)".
+  Figure title is the display name. Legend horizontal, below the plot. Hover shows
+  issue date, valid date, lead, observed and forecast. With `log=True` both axes are
+  `type="log"` and pairs with a non-positive value are left out.
+- **B6 Panel.** The lead-bars card is headed "Error by lead day (matched sample)"
+  and holds: a `dcc.Dropdown` id `{"type": "verification-metric", "index": "lead"}`,
+  options in order `mae_bias` ("MAE and bias"), `rmse` ("RMSE"), `nse` ("NSE"),
+  `kge` ("KGE"), default `mae_bias`, not clearable, persisted for the session; a
+  `dcc.Store` id `{"type": "verification-metric-figures", "index": "lead"}` with one
+  figure per option value; and the graph, whose id becomes
+  `{"type": "verification-lead-bars", "index": "lead"}` (was the string
+  `"verification-lead-bars"`), initially the `mae_bias` figure.
+- **B7 Scatter card** after the lead bars, headed "Observed vs forecast (matched
+  sample)": a `dbc.RadioItems` id `{"type": "verification-scatter-scale", "index":
+  "all"}` with `linear` ("Linear") and `log` ("Log"), default `linear`; a `dcc.Store`
+  id `{"type": "verification-scatter-figures", "index": "all"}` with data
+  `{"linear": [figures], "log": [figures]}` in model order; and one graph per model,
+  id `{"type": "verification-scatter", "index": <model key>}`, each in its own
+  column: full width on phones, side by side on large screens. With no matched
+  pairs: the text "No matched forecast pairs yet." and no scatter controls.
+- **B8 Switching is client-side.** Two clientside callbacks, registered only when
+  verification is enabled, pick the stored figure; neither calls the server.
+- **B9 Wording.** The sentence "NSE, KGE and R² are not shown…" is removed. The
+  lead-bars card says that NSE and KGE compare against the observed mean of these
+  two weeks, that one event or a run of steady flow can dominate them at this
+  sample size, and that bars reaching the bottom edge go below −2. The link to the
+  verification app stays. No model is labelled best.
+- **B10 After independent review (2026-12-27).** Constant observations (or, for KGE,
+  a constant forecast) are caught by value in `lead_scores`, because a rounded mean
+  leaves a non-zero variance and a score near −1e30. Lead colours are strictly
+  monotonic in lightness in both modes. The card says that a constant-flow lead is
+  undefined and that the observed mean scores about −0.41 on KGE by convention.
 
 ## 5. Integration impact
 

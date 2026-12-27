@@ -91,7 +91,19 @@ VERIFICATION_COLORS = {
 VERIFICATION_FALLBACK_COLORS = ("#56B4E9", "#D55E00", "#0072B2", "#F0E442", "#999999")
 # Signed percent error: brown = under-forecast, teal = over-forecast.
 VERIFICATION_DIVERGING_SCALE = "BrBG"
+# Forecast lead 1-8 (ordered, so a sequential scale: viridis). The end that would
+# vanish into the background is cut off in each mode.
+VERIFICATION_LEAD_COLORS = {
+    "light": ("#440154", "#472C7A", "#3B518A", "#2D728E", "#22918B", "#2DAE7E", "#62C95F", "#AFDD2F"),
+    "dark": ("#FDE725", "#B8DE2B", "#73CF55", "#3BB975", "#22A287", "#25878D", "#2F6E8E", "#3B518A"),
+}
 
 
 def verification_colors(dark: bool) -> dict:
     return dict(VERIFICATION_COLORS["dark" if dark else "light"])
+
+
+def verification_lead_color(lead: int, dark: bool) -> str:
+    """Colour of one forecast lead (days), the same in every model's scatter."""
+    colors = VERIFICATION_LEAD_COLORS["dark" if dark else "light"]
+    return colors[(int(lead) - 1) % len(colors)]

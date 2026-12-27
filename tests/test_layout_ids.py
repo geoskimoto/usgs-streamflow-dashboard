@@ -81,10 +81,33 @@ def _normalize(cid):
         except ValueError:
             return cid
     if isinstance(cid, dict):
-        if any(v in WILDCARDS for v in cid.values() if isinstance(v, str)):
+        # AMENDED 4e 2026-12-27: Dash serialises a wildcard as a one-item list,
+        # {"index": ["MATCH"]}; only the bare string form was recognised.
+        values = [v[0] if isinstance(v, list) and len(v) == 1 else v for v in cid.values()]
+        if any(v in WILDCARDS for v in values if isinstance(v, str)):
             return None
         return json.dumps(cid, sort_keys=True)
     return cid
+
+
+# AMENDED 4e 2026-12-27
+@pytest.mark.parametrize("wildcard", sorted(WILDCARDS))
+def test_normalize_ignores_wildcard_ids_in_list_and_string_form(wildcard):
+    for value in ([wildcard], wildcard):
+        cid = {"type": "graph", "index": value}
+        assert _normalize(cid) is None
+        assert _normalize(json.dumps(cid)) is None
+
+
+# AMENDED 4e 2026-12-27
+def test_normalize_still_returns_concrete_ids():
+    cid = {"type": "graph", "index": "lead"}
+    expected = json.dumps(cid, sort_keys=True)
+    assert _normalize(cid) == expected
+    assert _normalize(json.dumps(cid)) == expected
+    assert _normalize("gauge-map") == "gauge-map"
+    # A one-item list is only ignored when it holds a wildcard.
+    assert _normalize({"type": "graph", "index": ["lead"]}) is not None
 
 
 def _split_output_key(key):

@@ -28,6 +28,8 @@ from typing import Any, Iterable, Mapping, Optional, Sequence
 import numpy as np
 import pandas as pd
 
+from .shared_metrics import kge, nse
+
 logger = logging.getLogger(__name__)
 
 COMMON_LEADS = tuple(range(1, 9))
@@ -324,8 +326,22 @@ def _per_lead_raw(pairs: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
+def _nse_kge(pairs: pd.DataFrame) -> tuple:
+    """(NSE, KGE), NaN where undefined.
+
+    The shared formulas test for a variance of exactly zero, but a constant
+    series whose mean rounds leaves a tiny non-zero one and scores about -1e30.
+    So constant series are caught here, by value rather than by a tolerance that
+    would also blank steady but real flow.
+    """
+    obs, fc = pairs["observed_cfs"].astype(float), pairs["forecast_cfs"].astype(float)
+    if obs.min() == obs.max():
+        return np.nan, np.nan
+    return nse(obs, fc), (np.nan if fc.min() == fc.max() else kge(obs, fc))
+
+
 def lead_scores(pairs: pd.DataFrame) -> pd.DataFrame:
-    """Bias, percent bias, MAE and RMSE per lead (R11, R13)."""
+    """Bias, percent bias, MAE, RMSE, NSE and KGE per lead (R11, R13, B2)."""
     raw = _per_lead_raw(pairs)
     out = pd.DataFrame(index=raw.index.astype(int) if len(raw) else pd.Index([], dtype=int))
     out.index.name = "lead"
@@ -336,7 +352,11 @@ def lead_scores(pairs: pd.DataFrame) -> pd.DataFrame:
     out["mae_cfs"] = raw["mae_cfs"].astype(float)
     out["rmse_cfs"] = np.sqrt(raw["mse"].astype(float))
     out["sufficient"] = out["n_pairs"] >= MIN_PAIRS
-    metric_cols = ["bias_cfs", "pbias_pct", "mae_cfs", "rmse_cfs"]
+    skill = {int(lead): _nse_kge(g) for lead, g in pairs.groupby("lead")} if len(raw) else {}
+    for i, name in enumerate(("nse", "kge")):
+        out[name] = pd.Series({lead: v[i] for lead, v in skill.items()},
+                              dtype=float).reindex(out.index)
+    metric_cols = ["bias_cfs", "pbias_pct", "mae_cfs", "rmse_cfs", "nse", "kge"]
     out.loc[~out["sufficient"], metric_cols] = np.nan
     return out
 

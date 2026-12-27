@@ -15,6 +15,7 @@ Units: every flow is a daily-mean discharge in cfs unless a name says otherwise.
 """
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime, timedelta, timezone
 
@@ -34,6 +35,15 @@ QCOLS = ("q05_cfs", "q25_cfs", "q50_cfs", "q75_cfs", "q95_cfs")
 PAIR_COLUMNS = ["model", "issue_date", "valid_date", "lead", "forecast_cfs", "observed_cfs"]
 
 CFS_PER_CMS = 35.3146667  # 1 m^3/s in ft^3/s; hard-coded so expectations are independent
+
+# AMENDED 4e 2026-12-27: the lead-bars graph id is a dict (B6), was the string
+# "verification-lead-bars".
+LEAD_BARS_ID = {"type": "verification-lead-bars", "index": "lead"}
+
+
+def id_key(cid) -> str:
+    """Hashable form of a component id: dict ids as sorted JSON, strings unchanged."""
+    return json.dumps(cid, sort_keys=True) if isinstance(cid, dict) else cid
 
 
 def day(k: int) -> date:
@@ -187,7 +197,8 @@ def walk(node):
 
 
 def tree_ids(node) -> set:
-    return {c.id for c in walk(node) if isinstance(getattr(c, "id", None), str)}
+    # AMENDED 4e 2026-12-27: dict ids are included, as id_key() strings.
+    return {id_key(c.id) for c in walk(node) if isinstance(getattr(c, "id", None), (str, dict))}
 
 
 def find_by_id(node, wanted):

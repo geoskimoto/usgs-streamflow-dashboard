@@ -56,7 +56,8 @@ VERIFY_URL = "https://verify.streamflows.org"
 SCORECARD_KEYS = {"model", "leads", "n", "bias_cfs", "mae_cfs", "rmse_cfs",
                   "skill_persistence", "skill_nwrfc"}
 COVERAGE_KEYS = {"leads", "inside_50", "inside_90", "below_q05", "above_q95", "nominal"}
-PANEL_IDS = ("verification-scorecard", "verification-lead-bars", "verification-error-grid")
+# AMENDED 4e 2026-12-27: the lead-bars id is a dict (B6), compared via h.id_key.
+PANEL_IDS = ("verification-scorecard", h.id_key(h.LEAD_BARS_ID), "verification-error-grid")
 
 
 @pytest.fixture(scope="module")
@@ -816,11 +817,12 @@ class TestPanelWithPairs:
         ids = h.tree_ids(panel)
         for cid in PANEL_IDS + ("verification-coverage",):
             assert cid in ids
-        assert isinstance(h.find_by_id(panel, "verification-lead-bars"), dcc.Graph)
+        assert isinstance(h.find_by_id(panel, h.LEAD_BARS_ID), dcc.Graph)   # AMENDED 4e 2026-12-27
 
     def test_each_id_appears_once(self, vp, main_result):
         panel = vp.build_verification_panel(main_result)
-        all_ids = [c.id for c in h.walk(panel) if isinstance(getattr(c, "id", None), str)]
+        # AMENDED 4e 2026-12-27: dict ids are counted too.
+        all_ids = [h.id_key(c.id) for c in h.walk(panel) if getattr(c, "id", None) is not None]
         for cid in PANEL_IDS + ("verification-coverage",):
             assert all_ids.count(cid) == 1
 
@@ -839,13 +841,13 @@ class TestPanelWithPairs:
         assert "insufficient data" in h.tree_text(h.find_by_id(panel, "verification-scorecard"))
 
     def test_lead_bars_graph_holds_the_lead_bars_figure(self, vp, main_result):
-        fig = _figure_of(vp.build_verification_panel(main_result), "verification-lead-bars")
+        fig = _figure_of(vp.build_verification_panel(main_result), h.LEAD_BARS_ID)   # AMENDED 4e 2026-12-27
         assert len([t for t in fig.data if t.type == "bar"]) == 6
         assert _title(_axis(fig, _bars(fig, "nwrfc", "MAE"), "y")) == "MAE (cfs)"
 
     def test_unit_cms_reaches_the_lead_bars(self, vp, main_result):
         panel = vp.build_verification_panel(main_result, unit="cms", dark_mode=True)
-        fig = _figure_of(panel, "verification-lead-bars")
+        fig = _figure_of(panel, h.LEAD_BARS_ID)   # AMENDED 4e 2026-12-27
         assert _title(_axis(fig, _bars(fig, "nwrfc", "MAE"), "y")) == "MAE (m³/s)"
         assert _drawn(_bars(fig, "nwrfc", "MAE"))[1] == pytest.approx(20.0 / h.CFS_PER_CMS, rel=1e-4)
 
@@ -897,11 +899,11 @@ class TestPanelWithPairs:
         text = h.tree_text(vp.build_verification_panel(main_result))
         assert "observations are provisional" in text.lower()
 
-    def test_r17_says_why_nse_kge_r2_are_absent_and_links_to_the_verification_app(self, vp,
-                                                                                main_result):
+    # AMENDED 4e 2026-12-27: was ..._says_why_nse_kge_r2_are_absent_and_links_...
+    # B9 removes that sentence and keeps the link. Its absence is asserted in
+    # tests/test_verification_nse_scatter.py.
+    def test_r17_links_to_the_verification_app(self, vp, main_result):
         panel = vp.build_verification_panel(main_result)
-        assert ("NSE, KGE and R² are not shown: the sample is too small"
-                in h.tree_text(panel))
         assert VERIFY_URL in [href.rstrip("/") for href in h.hrefs(panel)]
 
     def test_r13_bias_sign_convention_is_stated(self, vp, main_result):
@@ -979,7 +981,7 @@ class TestPanelPartialFailure:
         assert "ResidCast" not in scorecard
         fig = _figure_of(panel, "verification-error-grid")
         assert len(_heatmaps(fig)) == 2
-        bars = _figure_of(panel, "verification-lead-bars")
+        bars = _figure_of(panel, h.LEAD_BARS_ID)   # AMENDED 4e 2026-12-27
         assert {t.name for t in bars.data if t.type == "bar"} == {"NWRFC", DISPLAY["ecmwf_mamba"]}
 
     def test_r25_two_loaded_models_are_still_a_comparison(self, vp, fv):
@@ -1060,7 +1062,7 @@ class TestPanelNeverRaises:
         panel = vp.build_verification_panel(h.make_result(fv, _thin_pairs()))
         assert isinstance(panel, list)
         assert set(PANEL_IDS) <= h.tree_ids(panel)
-        fig = _figure_of(panel, "verification-lead-bars")
+        fig = _figure_of(panel, h.LEAD_BARS_ID)   # AMENDED 4e 2026-12-27
         for trace in fig.data:
             if trace.type == "bar":
                 assert _drawn(trace) == {}

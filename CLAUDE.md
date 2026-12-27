@@ -204,6 +204,7 @@ Off by default; with the flag off the layout and callbacks are exactly as before
 
 - **What it is:** a per-gauge, last-14-days comparison of NWRFC, ResidCast and ECMWF-Mamba against
   daily-mean observations. A lazily loaded "Forecast verification" tab (scorecard, per-lead bars,
+  observed-vs-forecast scatter,
   issue-date × lead error grid, Mamba band coverage) and a "Show recent forecast performance" plot
   option (per-model mean-over-leads line plus one min–max band).
 - **Data flow:** `resid_cast/recent_verification_client.py` fetches raw payloads (verification API
@@ -216,8 +217,13 @@ Off by default; with the flag off the layout and callbacks are exactly as before
   Mamba against an NWRFC run issued about a day later. Only leads 1–8 are used (1–7 in practice).
 - **Scores come from (run, lead) pairs on the matched sample, never from the flattened line.** The
   overlay line averages over leads and has a smaller error than any forecast actually issued.
-- **No NSE/KGE/R² here.** Two weeks at one gauge is too small a sample; the tab links to the
-  verification app. Skill needs 10 valid dates and carries a 3-day block-bootstrap interval that is
+- **NSE/KGE are per-lead options, not the headline.** Two weeks at one gauge is a small sample, so
+  they carry a caveat and an axis floor at −2. The maths is `utils/shared_metrics.py`, a verbatim
+  copy of resid-cast's `evaluation/metrics.py` with a parity test — never edit it here. R² is not shown.
+- **The metric dropdown and the scatter's linear/log switch are clientside.** The panel stores every
+  figure and the browser swaps them, using pattern-matching ids because the panel is not in the
+  static layout.
+- **Skill** needs 10 valid dates and carries a 3-day block-bootstrap interval that is
   still too narrow at this sample size — the tab says so. Do not add a "best model" label.
 - **Stage-as-discharge cutoff:** `config/stage_as_discharge_gauges.json` drops NWRFC and ResidCast
   forecasts issued before 2026-12-18 (ARCHITECTURE.md §6.19) at every NWRFC gauge. Safe to switch
