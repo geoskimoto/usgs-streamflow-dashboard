@@ -2254,7 +2254,11 @@ class VisualizationManager:
             yaxis_title="Discharge (cfs)",
             yaxis_type="log",
             height=500,
-            showlegend=True
+            showlegend=True,
+            # Below the plot rather than beside it: a right-hand legend takes a
+            # large share of the width on a phone and squeezes the curve.
+            legend=dict(orientation='h', yanchor='top', y=-0.2, xanchor='center', x=0.5),
+            margin=dict(r=20),  # no right-hand legend to make room for
         )
         
         return fig
