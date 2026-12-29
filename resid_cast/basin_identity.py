@@ -94,6 +94,10 @@ class BasinIdentityIndex:
         #: caller holding either label resolves.
         self._site_to_basin_key: dict[tuple[str, str], str] = {}
 
+        #: code -> {canonical agency: basin_key}, for callers whose agency label
+        #: is a default rather than knowledge (see basin_key_for_site).
+        self._code_to_basin_keys: dict[str, dict[str, str]] = {}
+
         for basin in self._basins:
             raw_agency = str(basin.get("agency") or "")
             code = str(basin.get("agency_code") or "")
@@ -108,6 +112,7 @@ class BasinIdentityIndex:
             agency = canonical_agency(raw_agency)
             self._site_to_basin_key[(agency, code)] = basin_key
             self._site_to_basin_key[(raw_agency.upper(), code)] = basin_key
+            self._code_to_basin_keys.setdefault(code, {})[agency] = basin_key
 
             if (agency, code) in station_pairs:
                 self.matched[basin_key] = (agency, code)
@@ -136,8 +141,15 @@ class BasinIdentityIndex:
     ) -> str | None:
         """Return the Product A ``basin_key`` for a dashboard site id, or None.
 
-        None means "this gauge is not in Product A" -- the caller should skip the
-        HTTP request entirely rather than fetch and 404.
+        ``agency`` is a hint, not a filter. An exact (agency, code) match wins;
+        otherwise the code is looked up across every agency in the registry.
+        ``agency`` defaults to ``"USGS"`` all the way up the stack, so treating
+        it as a filter hides every Canadian basin while the map still offers it
+        (ARCHITECTURE.md section 6.20).
+
+        None means "this gauge is not in Product A", or that its code belongs to
+        more than one agency and the caller named none of them (logged) -- the
+        caller should skip the HTTP request rather than fetch and 404.
         """
         code = str(site_id).strip()
         if not code:
@@ -146,7 +158,19 @@ class BasinIdentityIndex:
         hit = self._site_to_basin_key.get((canon, code))
         if hit is not None:
             return hit
-        return self._site_to_basin_key.get((str(agency).strip().upper(), code))
+        hit = self._site_to_basin_key.get((str(agency).strip().upper(), code))
+        if hit is not None:
+            return hit
+
+        by_agency = self._code_to_basin_keys.get(code, {})
+        if len(by_agency) > 1:
+            logger.warning(
+                "Gauge code %s exists under several agencies (%s) and none "
+                "matches %r; not guessing which basin was meant",
+                code, ", ".join(sorted(by_agency)), agency,
+            )
+            return None
+        return next(iter(by_agency.values()), None)
 
     def product_a_site_ids(self) -> set[str]:
         """Every ``agency_code`` Product A covers -- the map-layer filter set."""
