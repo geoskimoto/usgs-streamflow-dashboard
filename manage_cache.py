@@ -39,7 +39,9 @@ Options (clear_stats)
 
 Options (rebuild_plots)
 -----------------------
-  Rebuilds pre-rendered Plotly figure JSON for NWRFC forecast stations.
+  Rebuilds pre-rendered Plotly figure JSON for forecast stations.
+  --all-forecasts  Every station with a forecast from any source, including
+                   ECMWF-Mamba-only stations. Use the same flag on rebuild_pngs.
   --site SITE_ID   Rebuild for a single USGS site ID.
   --workers N      Number of parallel worker threads (default: 4).
   --force          Rebuild even when a valid cache already exists.
@@ -144,6 +146,26 @@ def _build_station_list(args, dm) -> list[str]:
         else:
             logger.warning("No 'is_active' column found; falling back to all stations.")
             return all_ids
+
+    # Every station with a forecast from any source, Mamba-only ones included. Not the
+    # crosswalk behind --forecast: most of its stations have no forecast at all.
+    if getattr(args, "all_forecasts", False):
+        sources = {
+            "NWRFC/ResidCast": set(dm.get_forecast_station_ids()),
+            "ECMWF-Mamba": set(dm.get_product_a_station_ids()),
+        }
+        for name, ids in sources.items():
+            if not ids:
+                logger.warning(
+                    f"{name} returned no forecast stations; stations that only have "
+                    f"that forecast are left out of this run")
+        forecast_ids = set().union(*sources.values())
+        filtered = [sid for sid in all_ids if sid in forecast_ids]
+        logger.info(
+            "All-forecasts filter: "
+            + " + ".join(f"{len(ids)} {name}" for name, ids in sources.items())
+            + f" → {len(filtered)} matching dashboard stations")
+        return filtered
 
     # Narrower than --forecast: only the stations configured in
     # config/resid_cast_stations.json. --forecast additionally unions in the
@@ -309,8 +331,8 @@ def cmd_rebuild_plots(args):
     dm = _get_data_manager()
     vm = get_visualization_manager()
 
-    # Filter to forecast stations: --nwrfc for the resid_cast_stations.json set,
-    # otherwise the wider NWRFC-crosswalk union.
+    # Filter to forecast stations: --all-forecasts for every station with one,
+    # --nwrfc for the resid_cast_stations.json set, otherwise the NWRFC-crosswalk union.
     if args.site:
         site_ids = [args.site]
     else:
@@ -318,8 +340,9 @@ def cmd_rebuild_plots(args):
             site=None,
             all_stations=False,
             active=False,
+            all_forecasts=args.all_forecasts,
             nwrfc=args.nwrfc,
-            forecast=not args.nwrfc,
+            forecast=not (args.nwrfc or args.all_forecasts),
         )
         site_ids = _build_station_list(_sel_args, dm)
 
@@ -875,15 +898,16 @@ def cmd_rebuild_pngs(args):
 
     if args.site:
         site_ids = [args.site]
-    elif args.nwrfc:
+    elif args.nwrfc or args.all_forecasts:
         # Explicit station set, so the nightly job is deterministic rather than
         # "whatever happens to be in the JSON cache". Stations without a JSON
-        # plot cache report 'no_json' — run rebuild_plots --nwrfc first.
+        # plot cache report 'no_json' — run rebuild_plots with the same flag first.
         _sel_args = _argparse.Namespace(
             site=None,
             all_stations=False,
             active=False,
-            nwrfc=True,
+            all_forecasts=args.all_forecasts,
+            nwrfc=args.nwrfc,
             forecast=False,
         )
         site_ids = _build_station_list(_sel_args, dm)
@@ -891,7 +915,7 @@ def cmd_rebuild_pngs(args):
         site_ids = plot_cache_manager.list_cached()
 
     if not site_ids:
-        logger.error("No stations selected — run rebuild_plots first, or pass --nwrfc.")
+        logger.error("No stations selected — run rebuild_plots first, or pass --all-forecasts.")
         sys.exit(1)
 
     logger.info(
@@ -1069,7 +1093,8 @@ def _build_parser() -> argparse.ArgumentParser:
         "rebuild_plots",
         help="Pre-render water-year plot figures for NWRFC forecast stations",
     )
-    rebuild_plots.add_argument(
+    plots_group = rebuild_plots.add_mutually_exclusive_group()
+    plots_group.add_argument(
         "--site",
         metavar="SITE_ID",
         help="Single USGS site ID (default: all NWRFC forecast stations)",
@@ -1081,7 +1106,13 @@ def _build_parser() -> argparse.ArgumentParser:
         metavar="N",
         help="Parallel worker threads (default: 4)",
     )
-    rebuild_plots.add_argument(
+    plots_group.add_argument(
+        "--all-forecasts",
+        action="store_true",
+        help="Every station with a forecast from any source: NWRFC, ResidCast or "
+             "ECMWF-Mamba (~650)",
+    )
+    plots_group.add_argument(
         "--nwrfc",
         action="store_true",
         help="Only stations in config/resid_cast_stations.json (~239) instead of "
@@ -1113,9 +1144,10 @@ def _build_parser() -> argparse.ArgumentParser:
     rebuild_pngs = sub.add_parser(
         "rebuild_pngs",
         help="Generate hover PNG thumbnails from existing JSON plot cache, plus "
-             "the newest available NWRFC forecast (dated on the image)",
+             "every latest forecast the station has (dated on the image)",
     )
-    rebuild_pngs.add_argument(
+    pngs_group = rebuild_pngs.add_mutually_exclusive_group()
+    pngs_group.add_argument(
         "--site", metavar="SITE_ID",
         help="Single USGS site ID (default: all JSON-cached stations)",
     )
@@ -1123,7 +1155,13 @@ def _build_parser() -> argparse.ArgumentParser:
         "--workers", type=int, default=4, metavar="N",
         help="Parallel worker threads (default: 4)",
     )
-    rebuild_pngs.add_argument("--nwrfc", action="store_true",
+    pngs_group.add_argument(
+        "--all-forecasts",
+        action="store_true",
+        help="Every station with a forecast from any source: NWRFC, ResidCast or "
+             "ECMWF-Mamba (~650)",
+    )
+    pngs_group.add_argument("--nwrfc", action="store_true",
         help="Only stations in config/resid_cast_stations.json (~239) instead of "
              "every JSON-cached station")
     rebuild_pngs.add_argument("--force", action="store_true",
