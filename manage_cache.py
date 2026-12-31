@@ -691,6 +691,7 @@ def _add_dated_resid_cast_forecast(fig, vm, dm, site_id: str) -> bool:
     Returns True if a forecast was drawn. Same contract as the NWRFC function: trace
     and date arrive together, and any failure leaves `fig` untouched.
     """
+    import pandas as pd
     import plotly.graph_objects as go
     from usgs_dashboard.data import png_cache_manager
 
@@ -701,11 +702,16 @@ def _add_dated_resid_cast_forecast(fig, vm, dm, site_id: str) -> bool:
             return False
         issue_date = png_cache_manager.pacific_issue_date(run.get('run_date')).isoformat()
         drawn = list(vm._add_resid_cast_overlay(go.Figure(), [run], unit='cfs').data)
+        last_day = pd.to_datetime(run['data']['datetime']).max().date()
     except Exception as exc:
         logger.warning(
             f"  [{site_id}] ResidCast failed; thumbnail carries no ResidCast: {exc}")
         return False
     if not drawn:
+        return False
+    if last_day < datetime.now().date():
+        # Its line is outside the window, but the key would still list it.
+        logger.warning(f"  [{site_id}] ResidCast run {issue_date} ended {last_day}; not drawn")
         return False
 
     for trace in drawn:
