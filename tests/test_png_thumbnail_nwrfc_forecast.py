@@ -26,6 +26,13 @@ Two mechanisms, pinned here:
    old it is, and a PNG has nowhere else to say it.
 
 The central test is :func:`test_an_undated_forecast_is_never_published`.
+
+AMENDED all-forecasts 2026-12-31, for
+docs/superpowers/plans/2026-12-31-png-all-forecasts-and-model-colors.md:
+ResidCast is allowed on the image (P1), the label reads "NWRFC · <date>" (R3)
+and the window is 16 days back to 15 ahead (R2). ``_dm`` offers no ResidCast
+run and no recent verification, so this file stays about NWRFC; the other cases
+are in tests/test_png_all_forecasts.py.
 """
 from __future__ import annotations
 
@@ -45,8 +52,13 @@ SITE = "14187500"
 
 # Legend names every *other* forecast source can produce. The thumbnail must
 # carry none of them — the rest of the stack renders on click (B7).
+# AMENDED Mamba-median 2026-12-26: "ECMWF-Mamba" removed. The thumbnail may now
+# carry the ECMWF-Mamba median (and only the median) — that rule is specified in
+# tests/test_png_thumbnail_mamba_median.py.
+# "ResidCast" stays listed although P1 allows it since 2026-12-31: ``_dm``
+# offers no ResidCast run, so none may appear in these figures.
 OTHER_SOURCE_FRAGMENTS = (
-    "ECMWF-Mamba", "ResidCast", "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
+    "ResidCast", "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
 )
 
 
@@ -135,16 +147,24 @@ def _cache_a_base(vm: VisualizationManager) -> None:
 def _dm(runs) -> MagicMock:
     """A data manager whose only populated source is NWRFC.
 
-    Every other forecast accessor returns a real run, so "the thumbnail carries
-    one trace" cannot be an artefact of empty mocks.
+    The blended accessor returns a real run, so "the thumbnail carries one
+    trace" cannot be an artefact of empty mocks. ResidCast is empty since
+    2026-12-31, when it became a drawn source.
+
+    AMENDED Mamba-median 2026-12-26: ``get_ensemble_forecasts`` now returns
+    ``[]`` ("no ECMWF-Mamba run for this station"). The thumbnail builder reads
+    that accessor since the Mamba-median requirement, so its answer is set
+    explicitly here to keep every test in this file about NWRFC alone. The
+    Mamba-present cases live in tests/test_png_thumbnail_mamba_median.py.
     """
     dm = MagicMock()
     dm.get_nwrfc_forecasts.return_value = runs
     dm.get_realtime_data.return_value = pd.DataFrame()
     other = [_run_issued_pacific(0, 9999.0)]
-    dm.get_resid_cast_forecasts.return_value = other
+    dm.get_resid_cast_forecasts.return_value = []
+    dm.get_recent_verification.return_value = {"status": "disabled"}
     dm.get_blended_forecasts.return_value = other
-    dm.get_ensemble_forecasts.return_value = other
+    dm.get_ensemble_forecasts.return_value = []
     dm.convert_forecast_runs.return_value = other
     return dm
 
@@ -395,12 +415,18 @@ def test_no_nwrfc_forecast_leaves_the_hydrograph_alone(cache_dirs, monkeypatch):
     assert len(out["figure"].data) > 0, "the hydrograph must still be there"
 
 
+# AMENDED Mamba-median 2026-12-26
 def test_exactly_one_forecast_trace_is_drawn_out_of_five_runs(cache_dirs, monkeypatch):
     """``get_nwrfc_forecasts`` returns up to 5 runs; only one may be drawn.
 
     The interactive figure shows the older runs as legend-toggleable traces.
     A PNG has no legend, so an older run would be an undated line nobody can
     turn off.
+
+    Amended: "exactly one" is now exactly one **NWRFC** trace. Assertions are
+    unchanged — ``_dm`` offers no ECMWF-Mamba run, so NWRFC is still the only
+    stamped forecast here. One NWRFC out of five *alongside* a Mamba median is
+    ``test_t9_the_thumbnail_carries_exactly_one_stamped_forecast_per_source``.
     """
     vm = VisualizationManager()
     _cache_a_base(vm)
@@ -414,8 +440,17 @@ def test_exactly_one_forecast_trace_is_drawn_out_of_five_runs(cache_dirs, monkey
         assert older not in _levels(out["figure"], "NWRFC Forecast")
 
 
+# AMENDED Mamba-median 2026-12-26
 def test_the_thumbnail_carries_no_other_forecast_source(cache_dirs, monkeypatch):
-    """The ensemble, ResidCast and the rest render on click, not in the image."""
+    """The blend and the retired models render on click, not in the image.
+
+    ResidCast is drawn when it has a run (P1, 2026-12-31); none is offered here.
+
+    Amended: the ECMWF-Mamba median is now allowed on the thumbnail, so
+    "ECMWF-Mamba" left ``OTHER_SOURCE_FRAGMENTS`` and the assertion that
+    ``get_ensemble_forecasts`` is never called was removed (the builder must
+    call it). With no Mamba run offered, nothing of that source may appear.
+    """
     vm = VisualizationManager()
     _cache_a_base(vm)
     dm = _dm([_run_issued_pacific(0, 1500.0)])
@@ -425,15 +460,14 @@ def test_the_thumbnail_carries_no_other_forecast_source(cache_dirs, monkeypatch)
     names = " ".join(t.name or "" for t in out["figure"].data)
     for fragment in OTHER_SOURCE_FRAGMENTS:
         assert fragment not in names, f"{fragment} must not be in a thumbnail"
-    assert dm.get_ensemble_forecasts.call_count == 0
-    assert dm.get_resid_cast_forecasts.call_count == 0
+    assert "ECMWF-Mamba" not in names, "no Mamba run was offered for this station"
     assert dm.get_blended_forecasts.call_count == 0
 
 
 def test_the_forecast_is_inside_the_clipped_axes(cache_dirs, monkeypatch):
     """A forecast drawn above the y-ceiling is a forecast nobody sees.
 
-    The thumbnail clips to today ±30 days and a y-ceiling computed from the
+    The thumbnail clips to a window around today and a y-ceiling computed from the
     traces in that window, so the ceiling has to be computed *after* the
     forecast is on the figure.
     """
@@ -526,7 +560,7 @@ def test_the_cached_bases_own_furniture_is_stripped_from_the_thumbnail(
 
     texts = _annotation_texts(out["figure"])
     assert not any("stale base caption" in t for t in texts), texts
-    assert sum("issued" in t for t in texts) == 1, texts
+    assert len(texts) == 1 and "NWRFC · " in texts[0], texts
     kinds = [s.type for s in (out["figure"].layout.shapes or [])]
     assert kinds == ["rect"], f"the vertical rule was not removed: {kinds}"
 

@@ -688,6 +688,8 @@ class VisualizationManager:
         blended_data: list = None,
         ensemble_data: list = None,
         unit: str = 'cfs',
+        recent_verification: dict = None,
+        band_model: str = None,
     ) -> go.Figure:
         """
         Draw every forecast overlay onto an existing water year figure.
@@ -749,6 +751,107 @@ class VisualizationManager:
         # ── Range controls ─────────────────────────────────────────────────
         fig = self._add_range_controls(fig, current_day_of_wy)
 
+        # ── Recent performance (opt-in; after the range controls, which size
+        # the Forecast window from the forecast traces alone) ──────────────
+        if recent_verification is not None:
+            fig = self.add_recent_performance_overlay(
+                fig, recent_verification, band_model=band_model, unit=unit)
+
+        return fig
+
+    def add_recent_performance_overlay(self, fig: go.Figure, result: dict,
+                                       band_model: str = None, unit: str = 'cfs') -> go.Figure:
+        """
+        Overlay how recent forecasts did: per model, the mean of its forecasts for
+        each past day over the leads every drawn model has, plus the min-max band
+        of one model's forecasts. Never raises; mutates and returns ``fig``.
+
+        Display only. The mean over leads has a smaller error than any forecast
+        that was actually issued, so nothing is scored from these lines -- the
+        Forecast verification tab scores the individual forecasts.
+
+        ``result`` is ``USGSDataManager.get_recent_verification()``; anything but
+        an 'ok' result leaves the figure untouched. Like every other forecast
+        layer this is drawn at render time and never cached (see
+        add_forecast_layers). Flows arrive in cfs and are converted to ``unit``.
+        """
+        if not isinstance(result, dict) or result.get('status') != 'ok':
+            return fig
+        n_before = len(fig.data)
+        try:
+            from ..utils.config import VERIFICATION_MODEL_NAMES, WATER_YEAR_START
+            from ..utils.units import convert_flow, unit_label
+            from ..utils.water_year_calculator import get_day_of_water_year
+
+            summary = result.get('summary') or {}
+            lines = summary.get('lines') or {}
+            envelopes = summary.get('envelopes') or {}
+            label = unit_label(unit)
+
+            def _x(dates):
+                return [get_day_of_water_year(pd.Timestamp(d), WATER_YEAR_START) for d in dates]
+
+            # The same colour as that model's latest forecast: dots and markers
+            # tell the recent mean from the solid forecast line.
+            colors = plot_theme.verification_colors(False)
+
+            def _has_rows(frame):
+                return frame is not None and len(frame) > 0
+
+            if band_model is None:
+                band_model = next(
+                    (m for m in ('ecmwf_mamba', 'resid_cast', 'nwrfc') if _has_rows(envelopes.get(m))),
+                    None)
+
+            # Band first so the lines sit on top of it.
+            env = envelopes.get(band_model) if band_model else None
+            if _has_rows(env):
+                env = env.sort_values('valid_date')
+                name = VERIFICATION_MODEL_NAMES.get(band_model, band_model)
+                x = _x(env['valid_date'])
+                color = colors.get(band_model, '#888888')
+                rgb = tuple(int(color.lstrip('#')[i:i + 2], 16) for i in (0, 2, 4))
+                meta = {'recent_performance': True, 'model': band_model, 'kind': 'band'}
+                fig.add_trace(go.Scatter(
+                    x=x, y=list(convert_flow(env['max_cfs'].astype(float).values, 'cfs', unit)),
+                    mode='lines', line=dict(width=0, color=color), showlegend=False,
+                    hoverinfo='skip', legendgroup=f'recent_{band_model}', meta=meta,
+                    name=f'{name} recent forecast range (max)',
+                ))
+                fig.add_trace(go.Scatter(
+                    x=x, y=list(convert_flow(env['min_cfs'].astype(float).values, 'cfs', unit)),
+                    mode='lines', line=dict(width=0, color=color), fill='tonexty',
+                    fillcolor=f'rgba({rgb[0]},{rgb[1]},{rgb[2]},0.18)',
+                    legendgroup=f'recent_{band_model}', meta=meta,
+                    name=f'{name} recent forecast range (leads 1–8)',
+                    customdata=[[int(n)] for n in env['n_leads']],
+                    hovertemplate=(f'{name} forecast range<br>%{{customdata[0]}} leads'
+                                   f'<br>min %{{y:,.0f}} {label}<extra></extra>'),
+                ))
+
+            for model in VERIFICATION_MODEL_NAMES:
+                line = lines.get(model)
+                if not _has_rows(line):
+                    continue
+                line = line.sort_values('valid_date')
+                name = VERIFICATION_MODEL_NAMES[model]
+                fig.add_trace(go.Scatter(
+                    x=_x(line['valid_date']),
+                    y=list(convert_flow(line['mean_cfs'].astype(float).values, 'cfs', unit)),
+                    mode='lines+markers',
+                    line=dict(color=colors[model], width=2, dash='dot'),
+                    marker=dict(size=5, color=colors[model]),
+                    name=f'{name} recent mean (leads in common)',
+                    legendgroup=f'recent_{model}',
+                    customdata=[[int(n), pd.Timestamp(d).strftime('%b %-d')]
+                                for n, d in zip(line['n_leads'], line['valid_date'])],
+                    hovertemplate=(f'{name} recent mean<br>%{{customdata[1]}}: %{{y:,.0f}} {label}'
+                                   f'<br>mean of %{{customdata[0]}} leads<extra></extra>'),
+                    meta={'recent_performance': True, 'model': model, 'kind': 'line'},
+                ))
+        except Exception as exc:
+            logger.warning("Recent performance overlay skipped: %s", type(exc).__name__)
+            fig.data = fig.data[:n_before]
         return fig
 
     @unit_labelled(True)
@@ -1139,8 +1242,9 @@ class VisualizationManager:
         if not forecast_data:
             return fig
         
-        # Color gradient: newest=dark purple, older=progressively lighter
-        colors = ['#7B2D8E', '#9B59B6', '#B07CC6', '#C89DD6', '#DFC0E6']
+        # Color gradient: newest=NWRFC's model color, older=progressively lighter
+        colors = [plot_theme.verification_colors(False)['nwrfc'],
+                  '#9B59B6', '#B07CC6', '#C89DD6', '#DFC0E6']
         
         try:
             for i, run in enumerate(forecast_data):
@@ -1210,6 +1314,7 @@ class VisualizationManager:
                     mode='lines',
                     name=name,
                     line=dict(color=color, width=line_width),
+                    meta={'model': 'nwrfc'},
                     visible=visible,
                     customdata=fc_data['hover_date'],
                     hovertemplate=(
@@ -1244,9 +1349,11 @@ class VisualizationManager:
         if not resid_cast_data:
             return fig
 
-        # One base colour per model variant (dark → light for run age)
+        # One base colour per model variant (dark → light for run age).
+        # selection/composite is the only variant served today; it is "ResidCast".
         _MODEL_COLORS: dict[str, list[str]] = {
-            "selection/composite": ["#6A1B9A", "#8E44AD", "#BB8FCE", "#D2B4DE", "#E8DAEF"],
+            "selection/composite": [plot_theme.verification_colors(False)["resid_cast"],
+                                    "#EDB53F", "#F2CA7A", "#F7DFAF", "#FBEFD7"],
             "xgboost/raw":       ["#0D6B5E", "#2A9D8F", "#76C7BD", "#B2E4DF", "#D9F2F0"],
             "muthre/standalone": ["#00C853", "#2ECC71", "#82E0AA", "#A9DFBF", "#D5F5E3"],
             "lstm/raw/general":  ["#1F5C8B", "#2E86C1", "#72B6DA", "#AED6F1", "#D6EAF8"],
@@ -1327,6 +1434,7 @@ class VisualizationManager:
                     mode="lines",
                     name=name,
                     line=dict(color=color, width=line_width, dash=dash_style),
+                    meta={"model": "resid_cast"} if model_key == "selection/composite" else None,
                     visible=visible,
                     customdata=fc_data["hover_date"],
                     hovertemplate=(
@@ -1488,17 +1596,17 @@ class VisualizationManager:
             datetime / discharge_cfs / q05..q95), plus run and freshness.
             0 or 1 entries -- ``latest/`` serves one current run per basin.
         """
-        # Paul Tol muted wine/rose: colourblind-safe and clear of the three
-        # existing forecast overlays (NWRFC violet, ResidCast teal/green/blue,
-        # EA-LSTM amber, blended purple) and of the light-blue observed bands.
-        _LINE = "#882255"       # wine -- q50
-        _MEAN = "#CC6677"       # rose -- mean
-        _EDGE = "rgba(136, 34, 85, 0)"
-        _BAND_OUTER = "rgba(136, 34, 85, 0.16)"
-        _BAND_INNER = "rgba(136, 34, 85, 0.34)"
+        # The model's green (see plot_theme.VERIFICATION_COLORS); the bands are
+        # the same green made translucent, the mean a darker, long-dashed shade.
+        _LINE = plot_theme.verification_colors(False)["ecmwf_mamba"]    # q50
+        _MEAN = "#00664B"
+        _MEAN_DARK = "#7AD3B5"
+        _EDGE = "rgba(0, 158, 115, 0)"
+        _BAND_OUTER = "rgba(0, 158, 115, 0.16)"
+        _BAND_INNER = "rgba(0, 158, 115, 0.34)"
         # Muted styling for a stale run: a faded fan and thin dotted lines.
-        _STALE_BAND_OUTER = "rgba(136, 34, 85, 0.07)"
-        _STALE_BAND_INNER = "rgba(136, 34, 85, 0.15)"
+        _STALE_BAND_OUTER = "rgba(0, 158, 115, 0.07)"
+        _STALE_BAND_INNER = "rgba(0, 158, 115, 0.15)"
 
         _QUANTILE_COLS = ("q05", "q25", "q50", "q75", "q95")
 
@@ -1638,6 +1746,7 @@ class VisualizationManager:
                 x=x, y=fc_data["q50"], mode="lines", name=median_name,
                 showlegend=True,
                 line=dict(color=_LINE, width=line_width, dash=line_dash),
+                meta={"model": "ecmwf_mamba"},
                 customdata=fc_data["hover_date"],
                 hovertemplate=(
                     f"<b>{median_name}</b><br>"
@@ -1650,6 +1759,7 @@ class VisualizationManager:
                 x=x, y=fc_data[mean_col], mode="lines", name=mean_name,
                 showlegend=True,
                 line=dict(color=_MEAN, width=line_width, dash="longdash"),
+                meta={"dark_color": _MEAN_DARK},
                 customdata=fc_data["hover_date"],
                 hovertemplate=(
                     f"<b>{mean_name}</b><br>"
@@ -2135,7 +2245,11 @@ class VisualizationManager:
             yaxis_title="Discharge (cfs)",
             yaxis_type="log",
             height=500,
-            showlegend=True
+            showlegend=True,
+            # Below the plot rather than beside it: a right-hand legend takes a
+            # large share of the width on a phone and squeezes the curve.
+            legend=dict(orientation='h', yanchor='top', y=-0.2, xanchor='center', x=0.5),
+            margin=dict(r=20),  # no right-hand legend to make room for
         )
         
         return fig

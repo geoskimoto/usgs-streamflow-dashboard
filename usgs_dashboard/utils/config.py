@@ -49,6 +49,14 @@ MAP_CONFIG = {
 # the same thing two ways -- cannot happen quietly.
 ENSEMBLE_MODEL_NAME = "ECMWF-Mamba Ensemble"
 
+# Display names for the recent forecast verification tab and overlay, keyed by
+# the model keys of utils/forecast_verification.py (order = display order).
+VERIFICATION_MODEL_NAMES = {
+    "nwrfc": "NWRFC",
+    "resid_cast": "ResidCast",
+    "ecmwf_mamba": ENSEMBLE_MODEL_NAME,
+}
+
 # Data Settings
 CACHE_DURATION = 120 * 24 * 3600  # days * 24 hours in seconds
 MAX_YEARS_LOAD = 120  # Extended to capture full historical record from 1910

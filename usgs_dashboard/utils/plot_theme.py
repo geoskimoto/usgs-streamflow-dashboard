@@ -57,11 +57,33 @@ def template_name(dark: bool) -> str:
     return "streamflow_dark" if dark else "streamflow_light"
 
 
+def _darken_model_trace(trace) -> None:
+    """Swap a tagged forecast trace's light colour for its dark one, in place.
+
+    ``meta['model']`` tags a model's own lines. ``meta['dark_color']`` is for a line in
+    another shade (the Mamba mean), which is not the model's main line.
+    """
+    meta = getattr(trace, "meta", None)
+    if not isinstance(meta, dict):
+        return
+    if meta.get("dark_color"):
+        trace.line.color = meta["dark_color"]
+        return
+    model = meta.get("model")
+    light = VERIFICATION_COLORS["light"].get(model)
+    if light is None:
+        return
+    for holder in (getattr(trace, "line", None), getattr(trace, "marker", None)):
+        if holder is not None and getattr(holder, "color", None) == light:
+            holder.color = VERIFICATION_COLORS["dark"][model]
+
+
 def apply_theme(fig: go.Figure, dark: bool) -> go.Figure:
     """Apply the light/dark template to `fig` in place and return it.
 
     Traces drawn in plain "black" (the observed line) are flipped to the theme's strong
-    foreground so they stay visible on the dark surface, and any button menus take the
+    foreground so they stay visible on the dark surface, forecast traces (tagged with
+    ``meta['model']``) take their model's dark colour, and any button menus take the
     theme's menu colors (explicit colors on them would otherwise override the template).
 
     Menu buttons stay light chips with dark text in BOTH themes: plotly.js paints the active
@@ -74,7 +96,36 @@ def apply_theme(fig: go.Figure, dark: bool) -> go.Figure:
             line = getattr(trace, "line", None)
             if line is not None and getattr(line, "color", None) == "black":
                 line.color = pal["strong_line"]
+            _darken_model_trace(trace)
     for menu in fig.layout.updatemenus:
         menu.update(bgcolor=pal["menu_bg"], bordercolor=pal["menu_border"],
                     font=dict(color=pal["menu_fg"], size=11))
     return fig
+
+
+# One colour per forecast model, everywhere: its latest forecast (solid), its recent
+# mean (dotted, with markers), the verification tab and the hover PNGs. Checked for
+# colour-blind separation from each other and from the blue observed / red real-time
+# lines. Mirrors --verif-* in assets/theme.css.
+VERIFICATION_COLORS = {
+    "light": {"nwrfc": "#7B2D8E", "resid_cast": "#E69F00", "ecmwf_mamba": "#009E73"},
+    "dark": {"nwrfc": "#B86AD4", "resid_cast": "#C98500", "ecmwf_mamba": "#12A57A"},
+}
+# Signed percent error: brown = under-forecast, teal = over-forecast.
+VERIFICATION_DIVERGING_SCALE = "BrBG"
+# Forecast lead 1-8 (ordered, so a sequential scale: viridis). The end that would
+# vanish into the background is cut off in each mode.
+VERIFICATION_LEAD_COLORS = {
+    "light": ("#440154", "#472C7A", "#3B518A", "#2D728E", "#22918B", "#2DAE7E", "#62C95F", "#AFDD2F"),
+    "dark": ("#FDE725", "#B8DE2B", "#73CF55", "#3BB975", "#22A287", "#25878D", "#2F6E8E", "#3B518A"),
+}
+
+
+def verification_colors(dark: bool) -> dict:
+    return dict(VERIFICATION_COLORS["dark" if dark else "light"])
+
+
+def verification_lead_color(lead: int, dark: bool) -> str:
+    """Colour of one forecast lead (days), the same in every model's scatter."""
+    colors = VERIFICATION_LEAD_COLORS["dark" if dark else "light"]
+    return colors[(int(lead) - 1) % len(colors)]
