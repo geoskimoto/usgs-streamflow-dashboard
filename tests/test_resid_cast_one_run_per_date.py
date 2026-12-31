@@ -83,9 +83,9 @@ def test_client_order_is_preserved():
 # --- D2: num_runs counts issue dates per model -----------------------------
 
 @pytest.mark.parametrize("num_runs, requested",
-                         [(1, 2), (5, 10), (10, 20), (11, 20), (15, 20)])
-def test_client_is_asked_for_twice_num_runs_capped_at_20(num_runs, requested):
-    # resid-cast's API rejects limit > 20.
+                         [(1, 2), (5, 10), (15, 30), (20, 40), (21, 40), (25, 40)])
+def test_client_is_asked_for_twice_num_runs_capped_at_40(num_runs, requested):
+    # resid-cast's API rejects limit > 40.
     _, client = _fetch([[_entry("2026-12-31", 1)]], num_runs=num_runs)
     assert client.requested == [requested]
 

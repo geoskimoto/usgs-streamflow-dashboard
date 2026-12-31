@@ -35,11 +35,10 @@ run carry the same `issued_at` date. Requirements:
   first in the client's order, which is newest first. Order is otherwise preserved. An entry whose data
   is empty is not a run and must not shadow an older usable one.
 - **D2** `num_runs` counts issue dates per `model_key`. The adapter asks its client for
-  `min(2 * num_runs, 20)` runs (20 is resid-cast's cap) and returns at most `num_runs` entries per `model_key`. With one run a day it returns the newest
+  `min(2 * num_runs, 40)` runs (40 is resid-cast's cap) and returns at most `num_runs` entries per `model_key`. With one run a day it returns the newest
   `num_runs`, as before.
-
-Not done here (D3, dropped): `RecentVerificationClient.fetch_resid_cast()` still asks for the last 20
-runs, because resid-cast's `/stations/{id}/forecasts/` rejects `limit` above 20. With two runs a day,
-20 runs will cover about 10 issue dates instead of 20, reached gradually over the 10 days after the
-midday round starts, which shrinks the matched sample in the 14-day comparison. Fix: raise that cap in
-resid-cast (`forecast_service/api/routes.py`, `le=20`), restart `resid-cast-api`, then ask for 40 here.
+- **D3** `RecentVerificationClient.fetch_resid_cast()` asks for the last 40 runs, not 20, so two runs a
+  day still cover the 14-day window plus leads. Scoring already keeps the newest run per issue date.
+- **L1** (resid-cast, `forecast_service/api/routes.py`) `/stations/{id}/forecasts/` accepts `limit` up to
+  40, was 20. `resid-cast-api` must restart with this before the dashboard change goes live, because the
+  old API answers 422; `set_forecast_schedule.sh` does it in that order and checks.

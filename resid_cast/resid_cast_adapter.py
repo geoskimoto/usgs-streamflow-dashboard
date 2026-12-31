@@ -16,7 +16,7 @@ import pandas as pd
 logger = logging.getLogger(__name__)
 
 # resid-cast rejects a larger ``limit`` on /stations/{id}/forecasts/.
-_MAX_API_RUNS = 20
+_MAX_API_RUNS = 40
 
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "resid_cast_stations.json"
 

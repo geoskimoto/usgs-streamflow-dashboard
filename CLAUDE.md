@@ -216,7 +216,7 @@ Off by default; with the flag off the layout and callbacks are exactly as before
   issue-date × lead error grid, Mamba band coverage) and a "Show recent forecast performance" plot
   option (per-model mean-over-leads line plus one min–max band).
 - **Data flow:** `resid_cast/recent_verification_client.py` fetches raw payloads (verification API
-  `/daily/*` for NWRFC, resid-cast `/forecasts/?limit=20`, precip-runoff-cast `/issues/`) →
+  `/daily/*` for NWRFC, resid-cast `/forecasts/?limit=40`, precip-runoff-cast `/issues/`) →
   `utils/forecast_verification.py` (pure: normalise, pair, score) →
   `data_manager.get_recent_verification()` (hourly cache, per-source failure handling) →
   `components/verification_panel.py` and `viz_manager.add_recent_performance_overlay()`.

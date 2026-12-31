@@ -43,6 +43,18 @@ print("PULL|%s|%s|next %s" % (c.name, c.schedule_value, c.next_run_at))
 ' | grep '^PULL|'
 }
 
+# The most runs the running ResidCast API will return per request; 0 when it does not answer.
+api_limit() {
+  curl -s --max-time 5 http://127.0.0.1:8001/openapi.json | python3 -I -c '
+import json, sys
+try:
+    get = json.load(sys.stdin)["paths"]["/api/v1/stations/{nwrfc_id}/forecasts/"]["get"]
+    print(next(p["schema"]["maximum"] for p in get["parameters"] if p["name"] == "limit"))
+except Exception:
+    print(0)
+' || true
+}
+
 # stdin: a crontab. stdout: the same crontab with the two rebuild jobs on the new times.
 edit_cron() {
   python3 -I -c '
@@ -103,7 +115,7 @@ main() {
   pull=$(ops show) || die "could not read the NWRFC pull from DataOps"
   echo "NWRFC pull now: $pull"
   in_app git fetch -q origin main
-  in_app git cat-file -e origin/main:tests/test_resid_cast_one_run_per_date.py 2>/dev/null \
+  in_app git grep -qF '{"limit": 40}' origin/main -- resid_cast/recent_verification_client.py \
     || die "PR #12 is not merged yet. Merge it, then run this again."
   in_app git merge-base --is-ancestor HEAD origin/main || die "production has commits that main lacks"
   near=$(neighbours) || die "could not read every crontab"
@@ -124,7 +136,14 @@ main() {
   echo "$BACKUP"
   trap 'echo "FAILED part way. Previous settings are in $BACKUP" >&2' ERR
 
-  step "3/6 Dashboard code"
+  step "3/6 ResidCast API (40-run limit), then dashboard code"
+  # The dashboard asks for 40 runs, which the API refuses until it has restarted with the new limit.
+  if [ "$(api_limit)" -lt 40 ]; then
+    systemctl restart resid-cast-api.service
+    for _ in $(seq 1 30); do [ "$(api_limit)" -ge 40 ] && break; sleep 2; done
+  fi
+  [ "$(api_limit)" -ge 40 ] || die "resid-cast-api does not offer 40 runs; dashboard and schedules not changed"
+  echo "ResidCast API offers $(api_limit) runs"
   in_app git merge --ff-only -q origin/main
   in_app git --no-pager log --oneline -1
   systemctl restart streamflow-dashboard.service

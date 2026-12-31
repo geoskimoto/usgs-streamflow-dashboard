@@ -353,7 +353,7 @@ class TestFetchResidCast:
         assert len(calls) == 1
         url, params, headers, timeout = calls[0]
         assert url == f"{RESID_URL}/api/v1/stations/{NWRFC_ID}/forecasts/"
-        assert params == {"limit": "20"}
+        assert params == {"limit": "40"}
         assert headers.get("Authorization") == f"Bearer {RESID_TOKEN}"
         assert timeout is not None
 
