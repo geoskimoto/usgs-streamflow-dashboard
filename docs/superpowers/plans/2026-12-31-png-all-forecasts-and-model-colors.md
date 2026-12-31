@@ -65,6 +65,21 @@ Level: Ordinary (tests first by a separate agent, targeted runs, full suite once
 - **R4 dates** Tick labels are calendar dates (`Dec 31`), every 5 days, today always one of them; never
   day-of-water-year numbers. The axis title is `Date`.
 
+### S. Station selection (added 2026-12-31: "all stations with forecasts, not just NWRFC")
+
+- **S1** `rebuild_plots` and `rebuild_pngs` accept `--all-forecasts` (`args.all_forecasts`, default False), mutually exclusive with
+  `--nwrfc` and `--site`. It selects every dashboard station with a forecast from **any** source:
+  `dm.get_forecast_station_ids() | dm.get_product_a_station_ids()`, intersected with the ids of
+  `dm.load_regional_gauges()`. A Mamba-only station (Canadian ids such as `08NA002` included) is selected. Never
+  the raw NWRFC crosswalk, which lists ~900 stations that have no forecast.
+- **S2** `_build_station_list` implements it from `getattr(args, "all_forecasts", False)`; both commands pass it through.
+  One source returning an empty set does not drop the other's stations, and logs a warning naming the empty source.
+- **S3** Existing flags keep their meaning: `--nwrfc` is still `config/resid_cast_stations.json`, `--forecast` still the crosswalk
+  union, and neither calls `get_product_a_station_ids`. No flag on `rebuild_pngs` still means every JSON-cached station.
+- **S4** A Mamba-only station publishes a PNG with Mamba alone (already P1).
+
+Measured on 2026-12-31: 648 stations, up from 249 with `--nwrfc`; 353 of them Mamba-only.
+
 ## Unchanged
 Image size (462x268), JSON plot cache contents, the interactive plot's traces and defaults, scoring.
 
