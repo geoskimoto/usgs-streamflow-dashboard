@@ -15,6 +15,9 @@ import pandas as pd
 
 logger = logging.getLogger(__name__)
 
+# resid-cast rejects a larger ``limit`` on /stations/{id}/forecasts/.
+_MAX_API_RUNS = 20
+
 _CONFIG_PATH = Path(__file__).resolve().parent.parent / "config" / "resid_cast_stations.json"
 
 
@@ -88,6 +91,10 @@ class ResidCastAdapter:
             source     : "resid_cast"
             data       : pd.DataFrame  columns=['datetime', 'discharge_cfs']
 
+        Newest first, one entry per model and issue date: ResidCast runs twice a
+        day, and the midday run and the next morning's usually share a date.
+        ``num_runs`` counts those dates.
+
         Returns [] if the station has no ResidCast config or no data.
         """
         if self._client is None:
@@ -103,14 +110,19 @@ class ResidCastAdapter:
         raw = self._client.get_forecasts(
             nwrfc_id=nwrfc_id,
             allowed_variants=allowed_variants,
-            num_runs=num_runs,
+            num_runs=min(2 * num_runs, _MAX_API_RUNS),
         )
 
         result = []
+        dates_by_model: dict[str, set[str]] = {}
         for entry in raw:
             df = _rows_to_df(entry["data"])
             if df.empty:
                 continue
+            dates = dates_by_model.setdefault(entry["model_key"], set())
+            if entry["run_date"] in dates or len(dates) >= num_runs:
+                continue
+            dates.add(entry["run_date"])
             result.append({
                 "run_date": entry["run_date"],
                 "model_label": entry["model_label"],
