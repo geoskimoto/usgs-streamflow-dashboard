@@ -642,10 +642,9 @@ class TestNwrfcIdForSite:
         assert rvc.RecentVerificationClient().nwrfc_id_for_site("12027500") == "CGMW1"
 
     def test_usgs_12340500_maps_to_abom8(self, rvc):
-        # SPEC QUESTION: the crosswalk is not one-to-one. "12340500" is the value
-        # of both ABOM8 and BELM8 (and 38 USGS ids repeat like this). The plan
-        # does not say which NWRFC id the inverse returns. Read as: the first in
-        # file order, which for 12340500 is ABOM8.
+        # ABOM8 is the only code for this gauge. BELM8 was once assigned to it by
+        # mistake; its gauge is 12353000 (S5 in
+        # docs/superpowers/plans/2026-12-31-png-all-forecasts-and-model-colors.md).
         assert rvc.RecentVerificationClient().nwrfc_id_for_site("12340500") == "ABOM8"
 
     def test_unknown_site_returns_none(self, rvc):
@@ -674,7 +673,7 @@ class TestNwrfcIdForSite:
         with open(CROSSWALK) as f:
             crosswalk = json.load(f)
         client = rvc.RecentVerificationClient()
-        for usgs_id in ("12340500", "12395500", "12488500"):
+        for usgs_id in ("12395500", "12488500"):
             candidates = {n for n, u in crosswalk.items() if u == usgs_id}
             assert len(candidates) > 1
             assert client.nwrfc_id_for_site(usgs_id) in candidates

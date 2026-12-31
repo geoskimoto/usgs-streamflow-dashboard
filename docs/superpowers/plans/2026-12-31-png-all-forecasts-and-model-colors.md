@@ -94,3 +94,24 @@ Image size (462x268), JSON plot cache contents, the interactive plot's traces an
 - Backlog: in the first two weeks of October recent dates belong to the previous water year, so the recent-mean line can jump
   across the axis (already true on the main plot). The inert blended palette is purple, close to NWRFC;
   pick another hue before switching the blend back on.
+
+### S (continued). ResidCast always comes with NWRFC (owner, 2026-12-31)
+
+ResidCast corrects the NWRFC forecast, so no station may have one without the other.
+
+- **S5** `data/nwrfc_usgs_crosswalk.json` agrees with `config/resid_cast_stations.json`: for every config station
+  with models, the crosswalk maps its `nwrfc_id` to that same USGS id. Six codes were assigned to a neighbouring
+  gauge and are corrected: HAHW1 12105900, BELM8 12353000, DGGI1 13052200, HALI1 13139510, MFPI1 13237920,
+  MCZO3 14163900 (checked against NWRFC's own station names). The gauges they were on no longer resolve to them:
+  12340500 resolves to ABOM8, 13055000 to TEAI1, 13246000 to BNKI1, 14162500 to VIDO3, 12106700 to GPUW1, in both
+  `db_adapter._get_nwrfc_code` and `RecentVerificationClient.nwrfc_id_for_site`.
+- **S6** The hover PNG skips a ResidCast run whose last forecast day is before today: no trace, no key entry, returns False.
+  (12149000 has one from 2026-09-22 and no NWRFC runs; the line is outside the window but the key would still list it.)
+- **S5b** For every config station with models, both resolvers return exactly the config's `nwrfc_id`. Seven more stations shared
+  their gauge with a code NWRFC names as a different place, and the winner depended on file order. Those codes are
+  removed from the crosswalk (their true gauge is not established, and no gauge is better than a wrong one): ARLW1 (12167000),
+  CTAW1 (12026400), CSDI1 (13247500), CENW1 (12025000), MYKO3 (14018500), HLKW1 (12484500), RSBO3 (14312000).
+- Consequence for tests: 12340500 has a single code (ABOM8), so it is no longer an example of an ambiguous gauge in
+  `tests/test_recent_verification_client.py`; 12395500 and 12488500 still are.
+- Not fixed, no ResidCast there: 12488500 (American River) draws CLFW1, "Naches River near Cliffdell"; 12161000 has two
+  plausible codes.
