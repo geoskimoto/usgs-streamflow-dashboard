@@ -1,7 +1,7 @@
 """ResidCast stations pair with their own NWRFC point, and a finished run is not drawn.
 
 Spec: docs/superpowers/plans/2026-12-31-png-all-forecasts-and-model-colors.md,
-requirements S5, S5b and S6. Written before the implementation, by an agent that does
+requirements S5, S5b, S5c and S6. Written before the implementation, by an agent that does
 not implement it.
 
 S5 reads the real JSON files, read-only. No database, no network, no rendering.
@@ -29,8 +29,8 @@ ROOT = Path(__file__).resolve().parent.parent
 CORRECTED = {"HAHW1": "12105900", "BELM8": "12353000", "DGGI1": "13052200",
              "HALI1": "13139510", "MFPI1": "13237920", "MCZO3": "14163900"}
 NEIGHBOURS = {"12340500": "ABOM8", "13055000": "TEAI1", "13246000": "BNKI1",
-              "14162500": "VIDO3", "12106700": "GPUW1"}
-REMOVED = ("ARLW1", "CTAW1", "CSDI1", "CENW1", "MYKO3", "HLKW1", "RSBO3")
+              "14162500": "VIDO3", "12106700": "GPUW1", "12488500": "AMRW1"}
+REMOVED = ("ARLW1", "CTAW1", "CSDI1", "CENW1", "MYKO3", "HLKW1", "RSBO3", "CLFW1")
 
 
 def _load(relative: str) -> dict:

@@ -673,7 +673,7 @@ class TestNwrfcIdForSite:
         with open(CROSSWALK) as f:
             crosswalk = json.load(f)
         client = rvc.RecentVerificationClient()
-        for usgs_id in ("12395500", "12488500"):
+        for usgs_id in ("12395500",):
             candidates = {n for n, u in crosswalk.items() if u == usgs_id}
             assert len(candidates) > 1
             assert client.nwrfc_id_for_site(usgs_id) in candidates

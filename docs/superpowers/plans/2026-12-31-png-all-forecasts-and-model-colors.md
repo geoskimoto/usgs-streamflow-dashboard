@@ -112,6 +112,8 @@ ResidCast corrects the NWRFC forecast, so no station may have one without the ot
   removed from the crosswalk (their true gauge is not established, and no gauge is better than a wrong one): ARLW1 (12167000),
   CTAW1 (12026400), CSDI1 (13247500), CENW1 (12025000), MYKO3 (14018500), HLKW1 (12484500), RSBO3 (14312000).
 - Consequence for tests: 12340500 has a single code (ABOM8), so it is no longer an example of an ambiguous gauge in
-  `tests/test_recent_verification_client.py`; 12395500 and 12488500 still are.
-- Not fixed, no ResidCast there: 12488500 (American River) draws CLFW1, "Naches River near Cliffdell"; 12161000 has two
-  plausible codes.
+  `tests/test_recent_verification_client.py`; 12395500 still is.
+- **S5c** (owner, 2026-12-31) CLFW1, "Naches River near Cliffdell", is removed from the crosswalk: it was on 12488500 (American
+  River). Both resolvers return AMRW1 for 12488500, which has no runs today, so that gauge shows no NWRFC forecast.
+  12395500 is then the remaining ambiguous-gauge example in `tests/test_recent_verification_client.py`.
+- Not fixed: 12161000 has two plausible codes (GFLW1, SSFW1).
