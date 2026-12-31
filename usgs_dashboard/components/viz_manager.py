@@ -779,7 +779,6 @@ class VisualizationManager:
             return fig
         n_before = len(fig.data)
         try:
-            from ..utils import plot_theme
             from ..utils.config import VERIFICATION_MODEL_NAMES, WATER_YEAR_START
             from ..utils.units import convert_flow, unit_label
             from ..utils.water_year_calculator import get_day_of_water_year
@@ -792,24 +791,9 @@ class VisualizationManager:
             def _x(dates):
                 return [get_day_of_water_year(pd.Timestamp(d), WATER_YEAR_START) for d in dates]
 
-            def _norm(color):
-                return str(color).strip().lower() if isinstance(color, str) else None
-
-            # Colours already on the figure are off limits (R22).
-            used = set()
-            for trace in fig.data:
-                for holder in (getattr(trace, 'line', None), getattr(trace, 'marker', None)):
-                    used.add(_norm(getattr(holder, 'color', None)) if holder is not None else None)
-                used.add(_norm(getattr(trace, 'fillcolor', None)))
-            palette = plot_theme.verification_colors(False)
-            spare = [c for c in plot_theme.VERIFICATION_FALLBACK_COLORS]
-            colors = {}
-            for model in VERIFICATION_MODEL_NAMES:
-                color = palette.get(model)
-                while _norm(color) in used and spare:
-                    color = spare.pop(0)
-                colors[model] = color
-                used.add(_norm(color))
+            # The same colour as that model's latest forecast: dots and markers
+            # tell the recent mean from the solid forecast line.
+            colors = plot_theme.verification_colors(False)
 
             def _has_rows(frame):
                 return frame is not None and len(frame) > 0
@@ -1258,8 +1242,9 @@ class VisualizationManager:
         if not forecast_data:
             return fig
         
-        # Color gradient: newest=dark purple, older=progressively lighter
-        colors = ['#7B2D8E', '#9B59B6', '#B07CC6', '#C89DD6', '#DFC0E6']
+        # Color gradient: newest=NWRFC's model color, older=progressively lighter
+        colors = [plot_theme.verification_colors(False)['nwrfc'],
+                  '#9B59B6', '#B07CC6', '#C89DD6', '#DFC0E6']
         
         try:
             for i, run in enumerate(forecast_data):
@@ -1329,6 +1314,7 @@ class VisualizationManager:
                     mode='lines',
                     name=name,
                     line=dict(color=color, width=line_width),
+                    meta={'model': 'nwrfc'},
                     visible=visible,
                     customdata=fc_data['hover_date'],
                     hovertemplate=(
@@ -1363,9 +1349,11 @@ class VisualizationManager:
         if not resid_cast_data:
             return fig
 
-        # One base colour per model variant (dark → light for run age)
+        # One base colour per model variant (dark → light for run age).
+        # selection/composite is the only variant served today; it is "ResidCast".
         _MODEL_COLORS: dict[str, list[str]] = {
-            "selection/composite": ["#6A1B9A", "#8E44AD", "#BB8FCE", "#D2B4DE", "#E8DAEF"],
+            "selection/composite": [plot_theme.verification_colors(False)["resid_cast"],
+                                    "#EDB53F", "#F2CA7A", "#F7DFAF", "#FBEFD7"],
             "xgboost/raw":       ["#0D6B5E", "#2A9D8F", "#76C7BD", "#B2E4DF", "#D9F2F0"],
             "muthre/standalone": ["#00C853", "#2ECC71", "#82E0AA", "#A9DFBF", "#D5F5E3"],
             "lstm/raw/general":  ["#1F5C8B", "#2E86C1", "#72B6DA", "#AED6F1", "#D6EAF8"],
@@ -1446,6 +1434,7 @@ class VisualizationManager:
                     mode="lines",
                     name=name,
                     line=dict(color=color, width=line_width, dash=dash_style),
+                    meta={"model": "resid_cast"} if model_key == "selection/composite" else None,
                     visible=visible,
                     customdata=fc_data["hover_date"],
                     hovertemplate=(
@@ -1607,17 +1596,17 @@ class VisualizationManager:
             datetime / discharge_cfs / q05..q95), plus run and freshness.
             0 or 1 entries -- ``latest/`` serves one current run per basin.
         """
-        # Paul Tol muted wine/rose: colourblind-safe and clear of the three
-        # existing forecast overlays (NWRFC violet, ResidCast teal/green/blue,
-        # EA-LSTM amber, blended purple) and of the light-blue observed bands.
-        _LINE = "#882255"       # wine -- q50
-        _MEAN = "#CC6677"       # rose -- mean
-        _EDGE = "rgba(136, 34, 85, 0)"
-        _BAND_OUTER = "rgba(136, 34, 85, 0.16)"
-        _BAND_INNER = "rgba(136, 34, 85, 0.34)"
+        # The model's green (see plot_theme.VERIFICATION_COLORS); the bands are
+        # the same green made translucent, the mean a darker, long-dashed shade.
+        _LINE = plot_theme.verification_colors(False)["ecmwf_mamba"]    # q50
+        _MEAN = "#00664B"
+        _MEAN_DARK = "#7AD3B5"
+        _EDGE = "rgba(0, 158, 115, 0)"
+        _BAND_OUTER = "rgba(0, 158, 115, 0.16)"
+        _BAND_INNER = "rgba(0, 158, 115, 0.34)"
         # Muted styling for a stale run: a faded fan and thin dotted lines.
-        _STALE_BAND_OUTER = "rgba(136, 34, 85, 0.07)"
-        _STALE_BAND_INNER = "rgba(136, 34, 85, 0.15)"
+        _STALE_BAND_OUTER = "rgba(0, 158, 115, 0.07)"
+        _STALE_BAND_INNER = "rgba(0, 158, 115, 0.15)"
 
         _QUANTILE_COLS = ("q05", "q25", "q50", "q75", "q95")
 
@@ -1757,6 +1746,7 @@ class VisualizationManager:
                 x=x, y=fc_data["q50"], mode="lines", name=median_name,
                 showlegend=True,
                 line=dict(color=_LINE, width=line_width, dash=line_dash),
+                meta={"model": "ecmwf_mamba"},
                 customdata=fc_data["hover_date"],
                 hovertemplate=(
                     f"<b>{median_name}</b><br>"
@@ -1769,6 +1759,7 @@ class VisualizationManager:
                 x=x, y=fc_data[mean_col], mode="lines", name=mean_name,
                 showlegend=True,
                 line=dict(color=_MEAN, width=line_width, dash="longdash"),
+                meta={"dark_color": _MEAN_DARK},
                 customdata=fc_data["hover_date"],
                 hovertemplate=(
                     f"<b>{mean_name}</b><br>"

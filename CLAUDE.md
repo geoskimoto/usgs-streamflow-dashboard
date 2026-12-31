@@ -182,7 +182,11 @@ pytest -v -s tests/test_data_manager.py   # Specific file
 - **Stats cache:** `data/stats_cache/<site_id>_WY<year>.parquet` holds per-day-of-WY percentile bands + mean/median. Valid for the entire current water year; auto-rebuilds at Oct 1. Use `manage_cache.py rebuild_stats` to pre-warm. Never commit or rsync this directory — let it build on each environment independently.
 - **Plot cache holds the hydrograph only — never a forecast.** `data/plot_cache/` entries are valid until Oct 1, so anything baked into one keeps being served for months. `viz_manager.create_water_year_base()` builds what is cached (percentile bands, long-term mean/median, current-WY trace, real-time trace, month-day axis); `viz_manager.add_forecast_layers()` draws every forecast overlay — Product A, NWRFC, ResidCast, EA-LSTM, blended — plus the "Today" rule and the range buttons on **every** render, including on a cache hit. The range buttons belong there because `_add_range_controls` derives the Forecast window's y-range from the forecast traces. `plot_cache_manager` stamps `figure_content="historical_only"`; an entry without it was written before this split and is treated as a miss. A cached forecast is ARCHITECTURE.md §6.6 one layer up, and the NWRFC/ResidCast traces carry no issue date at all, so a stale one cannot even be recognised.
 
-- **A hover PNG may carry a forecast only if its issue date is drawn on the image.** The thumbnail is the one place the rule above is inverted: an image cannot be re-overlaid at render time, so its forecast *is* baked in by definition. `manage_cache._add_dated_nwrfc_forecast()` adds the trace and the issue-date label together, and `png_cache_manager.save()` **refuses to write** a figure holding a forecast trace (`meta["thumbnail_forecast"]`) whose recorded issue date is not in a visible annotation on the same figure. That guard, not caller discipline, is what makes a baked-in forecast safe — a PNG has no legend, no hover and no "Cached Nd ago" badge, so the image is the only surface its age can appear on. Exactly one NWRFC trace, the **newest available run** selected by `png_cache_manager.select_newest_run()`; every other source renders on click. B8 restricted that to the current Pacific day and B9 relaxed it, because DataOps' only NWRFC pull runs at 02:30 PST — hours before NWRFC issues that Pacific day's forecasts — so the strict rule selected nothing on every station at every hour. The relaxation is safe *only* because of the guard above: the picture states the day the drawn run came from.
+- **One color per forecast model, everywhere.** `plot_theme.VERIFICATION_COLORS`: NWRFC purple `#7B2D8E`, ResidCast orange `#E69F00`, ECMWF-Mamba green `#009E73` (dark theme `#B86AD4` / `#C98500` / `#12A57A`), mirrored by `--verif-*` in `assets/theme.css`. Solid = latest forecast, dotted with markers = recent mean. `apply_theme(dark=True)` swaps the colors on traces tagged `meta['model']`. Never give a model a second hue; colorblind separation was checked for this set.
+
+- **A hover PNG may carry a forecast only if its issue date is drawn on the image.** An image cannot be re-overlaid at render time, so its forecasts *are* baked in. `manage_cache` draws the newest NWRFC run, the newest ResidCast run and the ECMWF-Mamba **median** (no bands, no mean), each added together with its dated key entry, plus each model's recent mean (`_add_recent_means`; needs `USE_RECENT_VERIFICATION` on where the rebuild runs). `png_cache_manager.save()` **refuses to write** a figure holding a forecast trace (`meta["thumbnail_forecast"]`) whose ISO issue date is not in a visible annotation. That guard, not caller discipline, is what makes a baked-in forecast safe. "Newest available run" (`select_newest_run()`), not "issued today": DataOps' NWRFC pull runs at 02:30 PST, hours before NWRFC issues that Pacific day's forecasts.
+
+- **Hover PNG axes follow the forecasts, not the history.** The y-limit comes from the observed, forecast and recent-mean lines (`_sets_png_y_range`); percentile bands may run off the top. Window: 16 days back, 15 ahead, labelled with calendar dates. Plan: `docs/superpowers/plans/2026-12-31-png-all-forecasts-and-model-colors.md`.
 
 - **Forecast issue dates are Pacific, the stored timestamps are UTC.** `forecast_runs.run_date` is a UTC `timestamptz` and NWRFC's afternoon batch is issued 22:00–01:45 UTC, i.e. the *previous* Pacific day. Use `png_cache_manager.pacific_issue_date()`; slicing ten characters off the UTC string mislabels every afternoon run by a day. A bare `YYYY-MM-DD` is already a calendar date and is not converted.
 
@@ -291,8 +295,8 @@ Two notes for anyone reading history here:
   `config/resid_cast_stations.json` is excluded from `deploy.sh`. All 37 are
   now `false` in this repo. `tests/test_ealstm_overlay_retired.py` asserts the
   count stays zero.
-* The amber/orange palette (`["#E67E22","#F0A500",...]`) is free again.
-  ResidCast keeps teal/green/blue and the blend keeps purple/magenta.
+* (Since 2026-12-31 ResidCast is orange, Mamba green. The inert blend is still
+  purple/magenta, too close to NWRFC — recolor it before switching it back on.)
 
 ### Environment variables
 
@@ -369,7 +373,7 @@ overlay is unaffected.
    **not** `q50` — they are different series), plus the `run`, `freshness`,
    `quantile_basis` and `n_members_means` blocks verbatim.
 5. `viz_manager._add_ensemble_overlay()` draws a **quantile fan**: two nested
-   `fill="tonexty"` bands (q05–q95, q25–q75) in wine/rose, plus q50 and mean
+   `fill="tonexty"` bands (q05–q95, q25–q75) in green, plus q50 and mean
    lines. The five quantiles are a Vincent average over 8 model checkpoints,
    **not an ensemble** — never draw them as individual traces and never derive a
    spread, standard deviation or member count from them. `valid_date` is a local

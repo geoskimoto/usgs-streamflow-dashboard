@@ -124,10 +124,10 @@ Else (Active or Unknown):
 | Long-term median | Black solid, width 2.5 | Per-day-of-WY median |
 | Real-time (last 48 hr) | Red, width 2.5 | 15-minute resolution overlay |
 | Today marker | Red vertical dashed line | Annotated "Today" |
-| NWRFC forecast runs | Multi-color | Conditional on station config |
-| ResidCast ML forecasts | Model-specific colors | Conditional on station config |
+| NWRFC forecast runs | Purple (`#7B2D8E`), older runs lighter | Conditional on station config |
+| ResidCast ML forecasts | Orange (`#E69F00`), older runs lighter | Conditional on station config |
 | EA-LSTM precip-runoff | Amber (`#E67E22` family, dotted) | Conditional on `ealstm_available` flag |
-| ECMWF-Mamba Ensemble quantile fan | Wine/rose (`#882255` / `#CC6677`); two nested `tonexty` bands at opacity 0.16 (q05–q95) and 0.34 (q25–q75), plus q50 solid and mean long-dashed | A **band**, never individual traces — the five quantiles are a Vincent average over 8 model checkpoints, not an ensemble, and no spread or member count is derived from them. Every legend entry carries "issued YYYY-MM-DD", plus "N days old" when the service reports the run stale; stale runs render muted. A run with no issue date, a missing quantile column or any negative value is not drawn at all. With no run, the card states "No ECMWF-Mamba Ensemble forecast available for this basin". |
+| ECMWF-Mamba Ensemble quantile fan | Green (`#009E73` median / `#00664B` mean); two nested `tonexty` bands at opacity 0.16 (q05–q95) and 0.34 (q25–q75), plus q50 solid and mean long-dashed | A **band**, never individual traces — the five quantiles are a Vincent average over 8 model checkpoints, not an ensemble, and no spread or member count is derived from them. Every legend entry carries "issued YYYY-MM-DD", plus "N days old" when the service reports the run stale; stale runs render muted. A run with no issue date, a missing quantile column or any negative value is not drawn at all. With no run, the card states "No ECMWF-Mamba Ensemble forecast available for this basin". |
 
 **What it does NOT show:** Individual historical year traces (that is the full history view).
 

@@ -1315,7 +1315,7 @@ class USGSDataManager:
             'stage_gauge': cutoff is not None, 'models': models,
         }
         if all(m['status'] != 'unavailable' for m in models.values()):
-            for k in [k for k, v in cache.items() if now - v[0] >= _RECENT_VERIFICATION_TTL]:
+            for k in [k for k, v in list(cache.items()) if now - v[0] >= _RECENT_VERIFICATION_TTL]:
                 cache.pop(k, None)
             cache[key] = (now, result)
         return result

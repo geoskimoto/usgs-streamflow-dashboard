@@ -19,9 +19,9 @@
     --fg-3: #6B7C90;
     --accent: #1E5FB4;
     /* recent forecast verification (mirrors plot_theme.VERIFICATION_COLORS) */
-    --verif-nwrfc: #CC79A7;
-    --verif-resid-cast: #009E73;
-    --verif-mamba: #E69F00;
+    --verif-nwrfc: #7B2D8E;
+    --verif-resid-cast: #E69F00;
+    --verif-mamba: #009E73;
     --accent-fg: #FFFFFF;
     --accent-soft: #E3EEFB;
     --focus: #1E5FB4;
@@ -52,9 +52,9 @@
 }
 
 body.dark-mode {
-    --verif-nwrfc: #E39BC2;
-    --verif-resid-cast: #2FC79B;
-    --verif-mamba: #F2B63C;
+    --verif-nwrfc: #B86AD4;
+    --verif-resid-cast: #C98500;
+    --verif-mamba: #12A57A;
     --bg: #0C1522;
     --surface: #142133;
     --surface-2: #1B2B41;

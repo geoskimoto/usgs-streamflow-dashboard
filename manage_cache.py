@@ -464,14 +464,17 @@ def _decode_binary_array(raw_val):
     return struct.unpack(f'{n}{fmt}', raw[:n * size])
 
 
-def _find_y_max_in_window(fig, x_min: int, x_max: int) -> float:
+def _find_y_max_in_window(fig, x_min: int, x_max: int, include=None) -> float:
     """
-    Scan all traces and return the max y value where x falls within [x_min, x_max].
+    Scan traces and return the max y value where x falls within [x_min, x_max].
+    ``include`` is an optional predicate choosing which traces count (default: all).
     x values are day-of-water-year integers (1–366).
     Handles both plain lists and Plotly binary-encoded arrays.
     """
     y_max = 0.0
     for trace in fig.data:
+        if include is not None and not include(trace):
+            continue
         xs_raw = trace.x
         ys_raw = trace.y
         if xs_raw is None or ys_raw is None:
@@ -492,6 +495,49 @@ def _find_y_max_in_window(fig, x_min: int, x_max: int) -> float:
     return y_max
 
 
+# Hover PNG layout. The key sits in the top margin, two entries per row. Two rows
+# always fit it: one entry per model (three at most) plus the dotted-line note.
+_PNG_DAYS_BACK = 16      # covers the 14-day recent mean
+_PNG_DAYS_AHEAD = 15     # covers the 14-day Mamba forecast
+_PNG_TICK_DAYS = 5
+_PNG_MIN_Y_CEILING_CFS = 1.0
+_PNG_INK = "#14243A"
+_PNG_KEY_NAME = "png_key"
+_PNG_KEY_ROW_PX = 15
+_PNG_TOP_MARGIN_PX = 8 + 2 * _PNG_KEY_ROW_PX
+
+
+def _add_key_entry(fig, text: str, color: str, sample: str = "━") -> None:
+    """Add one entry to the thumbnail's key, in the next free slot above the plot.
+
+    The colour goes on the line sample only; the words stay in dark ink.
+    """
+    slot = sum(1 for a in fig.layout.annotations if a.name == _PNG_KEY_NAME)
+    fig.add_annotation(
+        name=_PNG_KEY_NAME,
+        text=f'<span style="color:{color}">{sample}</span> {text}',
+        xref="paper", yref="paper", x=0.5 * (slot % 2), y=1,
+        yshift=_PNG_KEY_ROW_PX * (1 - slot // 2),
+        xanchor="left", yanchor="bottom", showarrow=False,
+        font=dict(size=10, color=_PNG_INK),
+    )
+
+
+def _sets_png_y_range(trace) -> bool:
+    """True for the lines the thumbnail is about: observed, forecast and recent mean.
+
+    The percentile bands and long-term mean/median are context. Sizing the axis to
+    them squashed the forecasts onto the bottom edge.
+    """
+    from usgs_dashboard.data.png_cache_manager import FORECAST_META_KEY
+
+    meta = trace.meta if isinstance(trace.meta, dict) else {}
+    name = trace.name or ""
+    return (FORECAST_META_KEY in meta or bool(meta.get("recent_performance"))
+            or name == "Real-time Data"
+            or (name.startswith("WY ") and name.endswith("(Current)")))
+
+
 def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
     """Draw the newest available NWRFC forecast on `fig`, with its issue date.
 
@@ -501,9 +547,6 @@ def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
     can be shown. ``png_cache_manager.save`` refuses a figure that has one and
     not the other, so the two must never be able to drift apart.
 
-    Only NWRFC is drawn. The ECMWF-Mamba Ensemble, ResidCast and the rest render
-    when the point is clicked, where B7's render-time path draws them all fresh.
-
     "Newest available" rather than "issued today": DataOps' only NWRFC pull runs
     at 02:30 PST, hours before NWRFC issues that Pacific day's forecasts, so no
     run is ever in the table for the current Pacific day and a strict rule drew
@@ -511,11 +554,10 @@ def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
     day the drawn run is from.
 
     The trace itself comes from ``viz_manager._add_forecast_overlay`` -- the same
-    drawer the interactive figure uses -- so the thumbnail's violet line is the
-    line a click shows, and the label is coloured off the drawn trace rather than
+    drawer the interactive figure uses -- so the thumbnail's line is the line a
+    click shows, and the key sample is coloured off the drawn trace rather than
     from a second copy of the palette.
     """
-    from datetime import time as _time
     from usgs_dashboard.data import png_cache_manager
 
     try:
@@ -552,22 +594,11 @@ def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
         'source': 'NWRFC',
     }}
     for trace in drawn:
-        trace.meta = stamp
+        trace.meta = {**(trace.meta or {}), **stamp}
         trace.visible = True  # a PNG has no legend to un-hide a trace with
 
-    # PST or PDT, resolved for the issue date rather than hard-coded.
-    tz_label = datetime.combine(
-        issue_date, _time(12), tzinfo=png_cache_manager.PACIFIC_TZ).strftime('%Z')
-    label_color = getattr(getattr(drawn[0], 'line', None), 'color', None) or '#7B2D8E'
-
-    fig.add_annotation(
-        text=f"NWRFC forecast issued {issue_date.isoformat()} {tz_label}",
-        xref="paper", yref="paper", x=0.02, y=0.98,
-        xanchor="left", yanchor="top", showarrow=False,
-        font=dict(size=10, color=label_color),
-        bgcolor="rgba(255,255,255,0.78)",
-        bordercolor=label_color, borderwidth=1, borderpad=2,
-    )
+    # The Pacific calendar day the run was issued on, in the form save() checks for.
+    _add_key_entry(fig, f"NWRFC · {issue_date.isoformat()}", drawn[0].line.color)
     return True
 
 
@@ -587,7 +618,6 @@ def _add_dated_mamba_median(fig, vm, dm, site_id: str) -> bool:
     """
     import plotly.graph_objects as go
     from usgs_dashboard.data import png_cache_manager
-    from usgs_dashboard.utils.config import ENSEMBLE_MODEL_NAME
 
     try:
         runs = dm.get_ensemble_forecasts(site_id, display_unit='cfs')
@@ -621,23 +651,88 @@ def _add_dated_mamba_median(fig, vm, dm, site_id: str) -> bool:
         logger.debug(f"  [{site_id}] ECMWF-Mamba run {issue_date} drew no median")
         return False
 
-    median.meta = {png_cache_manager.FORECAST_META_KEY: {
+    median.meta = {**(median.meta or {}), png_cache_manager.FORECAST_META_KEY: {
         'issue_date': issue_date,
         'source': 'ECMWF-Mamba',
     }}
     median.visible = True  # a PNG has no legend to un-hide a trace with
-    label_color = getattr(getattr(median, 'line', None), 'color', None) or '#882255'
 
     fig.add_trace(median)
-    fig.add_annotation(
-        text=f"{ENSEMBLE_MODEL_NAME} median issued {issue_date}",
-        xref="paper", yref="paper", x=0.02, y=0.87,
-        xanchor="left", yanchor="top", showarrow=False,
-        font=dict(size=10, color=label_color),
-        bgcolor="rgba(255,255,255,0.78)",
-        bordercolor=label_color, borderwidth=1, borderpad=2,
-    )
+    _add_key_entry(fig, f"ECMWF-Mamba median · {issue_date}", median.line.color)
     return True
+
+
+def _add_dated_resid_cast_forecast(fig, vm, dm, site_id: str) -> bool:
+    """Draw the newest ResidCast forecast on `fig`, with its issue date in the key.
+
+    Returns True if a forecast was drawn. Same contract as the NWRFC function: trace
+    and date arrive together, and any failure leaves `fig` untouched.
+    """
+    import plotly.graph_objects as go
+    from usgs_dashboard.data import png_cache_manager
+
+    try:
+        run = png_cache_manager.select_newest_run(
+            dm.get_resid_cast_forecasts(site_id, num_runs=5, display_unit='cfs'))
+        if run is None:
+            return False
+        issue_date = png_cache_manager.pacific_issue_date(run.get('run_date')).isoformat()
+        drawn = list(vm._add_resid_cast_overlay(go.Figure(), [run], unit='cfs').data)
+    except Exception as exc:
+        logger.warning(
+            f"  [{site_id}] ResidCast failed; thumbnail carries no ResidCast: {exc}")
+        return False
+    if not drawn:
+        return False
+
+    for trace in drawn:
+        trace.meta = {**(trace.meta or {}), png_cache_manager.FORECAST_META_KEY: {
+            'issue_date': issue_date, 'source': 'ResidCast'}}
+        trace.visible = True
+        fig.add_trace(trace)
+    _add_key_entry(fig, f"ResidCast · {issue_date}", drawn[0].line.color)
+    return True
+
+
+def _add_recent_means(fig, vm, dm, site_id: str) -> list[str]:
+    """Draw each model's recent mean over the leads in common; return the models drawn.
+
+    Lines only, never the min-max band. They sit on past dates, so they are not
+    stamped as forecasts. Empty when USE_RECENT_VERIFICATION is off.
+    """
+    import plotly.graph_objects as go
+
+    try:
+        result = dm.get_recent_verification(site_id)
+        scratch = vm.add_recent_performance_overlay(go.Figure(), result, unit='cfs')
+        lines = [t for t in scratch.data if (t.meta or {}).get('kind') == 'line']
+    except Exception as exc:
+        logger.warning(
+            f"  [{site_id}] recent means failed; thumbnail carries none: {exc}")
+        return []
+
+    for trace in lines:
+        trace.marker.size = 4
+        fig.add_trace(trace)
+    return [t.meta['model'] for t in lines]
+
+
+def _add_recent_mean_key(fig, models: list[str]) -> None:
+    """Explain the dotted lines, naming any model that has no latest forecast on `fig`."""
+    from usgs_dashboard.data.png_cache_manager import FORECAST_META_KEY
+    from usgs_dashboard.utils import plot_theme
+    from usgs_dashboard.utils.config import VERIFICATION_MODEL_NAMES
+
+    if not models:
+        return
+    dated = {t.meta.get('model') for t in fig.data
+             if isinstance(t.meta, dict) and FORECAST_META_KEY in t.meta}
+    colors = plot_theme.verification_colors(False)
+    for model in models:
+        if model not in dated:
+            _add_key_entry(fig, f"{VERIFICATION_MODEL_NAMES[model]} · recent mean only",
+                           colors[model], sample="•••")
+    _add_key_entry(fig, "dotted: recent mean, leads in common", "#4A5C73", sample="•••")
 
 
 def _rebuild_png_one(site_id: str, dm, vm,
@@ -646,8 +741,9 @@ def _rebuild_png_one(site_id: str, dm, vm,
     Generate and cache a hover PNG for a single site from its JSON plot cache.
 
     The historical hydrograph comes from the JSON plot cache (which holds no
-    forecast since B7); the current Pacific day's NWRFC forecast is fetched and
-    drawn here, dated, by :func:`_add_dated_nwrfc_forecast`.
+    forecast since B7). Every latest forecast the station has (NWRFC, ResidCast, the
+    ECMWF-Mamba median) is fetched and drawn here with its issue date, plus each
+    model's recent mean.
 
     Returns (site_id, status, elapsed_seconds, forecast_drawn).
     Status is one of: 'rebuilt', 'skipped', 'error', 'no_json'.
@@ -690,12 +786,14 @@ def _rebuild_png_one(site_id: str, dm, vm,
                     and getattr(s, "x0", None) == getattr(s, "x1", None))
         )
 
-        # One forecast trace, dated, or none at all. Added before the axes are
-        # clipped so the y-ceiling below is computed with it on the figure.
+        # Each source is dated, or not drawn at all. Added before the axes are
+        # clipped so the y-ceiling below is computed with them on the figure.
         forecast_drawn = _add_dated_nwrfc_forecast(fig, vm, dm, site_id)
-        # Plus the ECMWF-Mamba median, dated the same way (not counted in
-        # forecast_drawn, which reports on the NWRFC pipeline).
+        # The others are not counted in forecast_drawn, which reports on the
+        # NWRFC pipeline.
+        _add_dated_resid_cast_forecast(fig, vm, dm, site_id)
         _add_dated_mamba_median(fig, vm, dm, site_id)
+        _add_recent_mean_key(fig, _add_recent_means(fig, vm, dm, site_id))
 
         # Compute today as day-of-water-year (1=Oct 1 … 366=Sep 30).
         # The stored figure uses a linear integer x-axis, not dates.
@@ -705,18 +803,25 @@ def _rebuild_png_one(site_id: str, dm, vm,
         wy_end = datetime(wy_start_year + 1, 9, 30)
         wy_length = (wy_end - wy_start).days + 1  # 365 or 366 depending on leap year
         doy_today = (today - wy_start).days + 1
-        doy_min = max(1, doy_today - 30)
-        doy_max = min(wy_length, doy_today + 30)
+        doy_min = max(1, doy_today - _PNG_DAYS_BACK)
+        doy_max = min(wy_length, doy_today + _PNG_DAYS_AHEAD)
+        # Calendar dates, counted out from today so today is always labelled.
+        tickvals = [d for d in range(doy_min, doy_max + 1)
+                    if (d - doy_today) % _PNG_TICK_DAYS == 0]
+        ticktext = [(wy_start + timedelta(days=d - 1)).strftime("%b %-d") for d in tickvals]
 
-        y_max = _find_y_max_in_window(fig, doy_min, doy_max)
-        y_ceiling = max(y_max * 1.10, 100.0)  # floor 100 cfs so axis isn't empty
+        y_max = (_find_y_max_in_window(fig, doy_min, doy_max, include=_sets_png_y_range)
+                 or _find_y_max_in_window(fig, doy_min, doy_max))
+        y_ceiling = max(y_max * 1.10, _PNG_MIN_Y_CEILING_CFS)
 
         fig.update_layout(
             xaxis=dict(
                 range=[doy_min, doy_max],
                 autorange=False,
-                tickvals=None,   # clear stored full-year ticks; Plotly auto-generates
-                ticktext=None,
+                tickmode="array",
+                tickvals=tickvals,
+                ticktext=ticktext,
+                title=dict(text="Date", font=dict(size=10, color="#444444")),
                 rangeslider=dict(visible=False),
                 showgrid=True,
                 gridcolor="rgba(0,0,0,0.1)",
@@ -736,7 +841,7 @@ def _rebuild_png_one(site_id: str, dm, vm,
             ),
             showlegend=False,
             title=None,
-            margin=dict(t=8, b=36, l=58, r=8),
+            margin=dict(t=_PNG_TOP_MARGIN_PX, b=36, l=58, r=8),
             # Match the map hover-tooltip image box (462x268, see app.py
             # map-hover-tooltip-img). Rendering at the display size keeps the
             # native PNG aspect identical to the box so future rebuilds show
