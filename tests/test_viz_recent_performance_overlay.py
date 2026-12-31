@@ -24,6 +24,11 @@ day(12) = 2026-12-12 ... day(1) = 2026-12-23):
   Day of water year (Oct 1 = 1): 2026-12-12 -> 31 + 30 + 12 = 73; 2026-12-23 -> 84.
 
 `# SPEC QUESTION:` marks a place where the plan is ambiguous.
+
+AMENDED 2026-12-31: R22 ("must not reuse a forecast colour") is reversed by C3 of
+docs/superpowers/plans/2026-12-31-png-all-forecasts-and-model-colors.md. Each
+model's recent mean now has the colour of that model's forecast; dash and
+markers tell the two apart. Only class TestColours changed.
 """
 import copy
 import math
@@ -41,6 +46,7 @@ from usgs_dashboard.utils.config import WATER_YEAR_START
 from usgs_dashboard.utils.water_year_calculator import get_day_of_water_year
 
 SITE = "14187500"
+MODEL_COLOURS = {"nwrfc": "#7B2D8E", "resid_cast": "#E69F00", "ecmwf_mamba": "#009E73"}
 ENVELOPE_PRIORITY = ("ecmwf_mamba", "resid_cast", "nwrfc")      # 4c default band order
 
 
@@ -466,7 +472,7 @@ class TestBand:
 
 
 # ===========================================================================
-# colours (R22)
+# colours (C3 of the 2026-12-31 plan, which reverses R22)
 # ===========================================================================
 
 class TestColours:
@@ -487,21 +493,33 @@ class TestColours:
         for model, trace in lines.items():
             assert _colour(trace.line.color) not in used, f"{model} reuses an existing colour"
 
-    def test_line_colours_differ_from_forecast_traces_already_on_the_figure(self, vm, result):
-        fig = vm.add_forecast_layers(_base(vm), **_forecast_kwargs())
-        used = _stroke_colours(fig.data)
-        lines = _lines(vm.add_recent_performance_overlay(fig, result))
-        assert set(lines) == set(h.MODEL_ORDER)
-        for model, trace in lines.items():
-            assert _colour(trace.line.color) not in used, f"{model} reuses a forecast colour"
+    @pytest.mark.parametrize("model", h.MODEL_ORDER)
+    def test_c3_line_markers_and_band_have_the_models_colour(self, vm, result, model):
+        out = vm.add_recent_performance_overlay(_base(vm), result, band_model=model)
+        expected = _colour(MODEL_COLOURS[model])
+        line = _lines(out)[model]
+        assert _colour(line.line.color) == expected
+        assert _colour(line.marker.color) == expected
+        fills = [_colour(t.fillcolor) for t in _bands(out) if t.fillcolor]
+        assert fills == [expected]
 
-    def test_colours_stay_distinct_when_drawn_through_add_forecast_layers(self, vm, result):
-        out = vm.add_forecast_layers(_base(vm), **_forecast_kwargs(), recent_verification=result)
-        used = _stroke_colours(_not_overlay(out))
-        lines = _lines(out)
-        assert len({_colour(t.line.color) for t in lines.values()}) == 3
-        for model, trace in lines.items():
-            assert _colour(trace.line.color) not in used, f"{model} reuses a forecast colour"
+    def test_c3_recent_mean_shares_its_models_forecast_colour(self, vm, result):
+        # Drawn both ways: onto a figure that already has forecasts, and through
+        # add_forecast_layers. Neither may push a line to another colour.
+        forecasts = vm.add_forecast_layers(_base(vm), **_forecast_kwargs())
+        for out in (vm.add_recent_performance_overlay(forecasts, result),
+                    vm.add_forecast_layers(_base(vm), **_forecast_kwargs(),
+                                           recent_verification=result)):
+            forecast = {_meta(t)["model"]: t for t in _not_overlay(out) if "model" in _meta(t)}
+            lines = _lines(out)
+            assert set(forecast) == set(lines) == set(h.MODEL_ORDER)
+            for model, line in lines.items():
+                assert _colour(line.line.color) == _colour(forecast[model].line.color)
+                # What tells them apart now: dotted with markers vs a solid line.
+                assert line.line.dash == "dot" and line.mode == "lines+markers"
+                assert forecast[model].line.dash in (None, "solid")
+                assert forecast[model].mode == "lines"
+            assert len({_colour(t.line.color) for t in lines.values()}) == 3
 
 
 # ===========================================================================

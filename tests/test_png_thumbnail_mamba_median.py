@@ -28,10 +28,18 @@ T9  ``forecast_drawn`` still means NWRFC only; no other source; the interactive
     figure is unaffected.
 
 Units: every discharge value in this file is in cfs.
+
+AMENDED all-forecasts 2026-12-31, for
+docs/superpowers/plans/2026-12-31-png-all-forecasts-and-model-colors.md: the
+label is now an unboxed key entry above the plot in dark ink (R3), the trace
+also names its model in ``meta`` (C4), and ResidCast is allowed on the image
+(P1). ``_dm`` offers no ResidCast run and no recent verification; those cases
+are in tests/test_png_all_forecasts.py.
 """
 from __future__ import annotations
 
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from unittest.mock import MagicMock
 
@@ -51,9 +59,10 @@ MAMBA_SOURCE = "ECMWF-Mamba"
 QUANTILE_COLS = ("q05", "q25", "q50", "q75", "q95")
 
 # Sources that must never be on a thumbnail. ECMWF-Mamba is deliberately absent:
-# it is allowed, but only as the single median line.
+# it is allowed, but only as the single median line. ResidCast left the list on
+# 2026-12-31 (P1).
 FORBIDDEN_SOURCE_FRAGMENTS = (
-    "ResidCast", "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
+    "MuTHRE", "XGBoost", "LSTM", "EA-LSTM", "Blended",
 )
 
 # Name fragments of everything the drawer adds *besides* the median line.
@@ -129,7 +138,7 @@ def _mamba_frame(median_cfs: float = 800.0, n: int = 14,
                  q95_factor: float = 1.40) -> pd.DataFrame:
     """A Product A frame in the shape ``EnsembleForecastAdapter`` returns.
 
-    Starts today so it sits inside the thumbnail's today +/- 30 day window. The
+    Starts today so it sits inside the thumbnail's clipped window. The
     median rises a little each day so "same y values" cannot be satisfied by a
     constant, and the mean (``discharge_cfs``) is a visibly different series
     from q50 so keeping the wrong line is detectable.
@@ -199,8 +208,10 @@ def _stale_mamba_entry(issue_date: str, age_days: int = 9,
 def _dm(mamba=None, nwrfc=None) -> MagicMock:
     """A data manager with NWRFC and ECMWF-Mamba set explicitly.
 
-    Every *other* accessor returns a real, drawable run at 9999 cfs, so "no
+    The blended accessor returns a real, drawable run at 9999 cfs, so "no
     other source on the thumbnail" cannot be an artefact of empty mocks.
+    ResidCast and recent verification are allowed since 2026-12-31 and are
+    empty here, which keeps this file about NWRFC and the median.
     """
     dm = MagicMock()
     dm.get_nwrfc_forecasts.return_value = nwrfc
@@ -208,7 +219,8 @@ def _dm(mamba=None, nwrfc=None) -> MagicMock:
     dm.get_realtime_data.return_value = pd.DataFrame()
     other = [dict(_nwrfc_run(0, 9999.0), model_label="ResidCast",
                   model_key="selection/composite", source="resid_cast")]
-    dm.get_resid_cast_forecasts.return_value = other
+    dm.get_resid_cast_forecasts.return_value = []
+    dm.get_recent_verification.return_value = {"status": "disabled"}
     dm.get_blended_forecasts.return_value = other
     dm.convert_forecast_runs.return_value = other
     return dm
@@ -243,13 +255,19 @@ def _annotations(fig: go.Figure) -> list:
     return list(fig.layout.annotations or [])
 
 
+def _label_text(annotation) -> str:
+    """Label text without markup and without the leading line sample (R3)."""
+    plain = re.sub(r"<[^>]+>", "", annotation.text or "")
+    return re.sub(r"^[^A-Za-z]+", "", plain).strip()
+
+
 def _annotation_texts(fig: go.Figure) -> list[str]:
-    return [a.text for a in _annotations(fig) if isinstance(a.text, str)]
+    return [_label_text(a) for a in _annotations(fig) if isinstance(a.text, str)]
 
 
 def _mamba_labels(fig: go.Figure) -> list:
     return [a for a in _annotations(fig)
-            if isinstance(a.text, str) and ENSEMBLE_MODEL_NAME in a.text]
+            if _label_text(a).startswith("ECMWF-Mamba median")]
 
 
 def _is_visible(annotation) -> bool:
@@ -258,7 +276,7 @@ def _is_visible(annotation) -> bool:
 
 
 def _expected_label(issue_date: str) -> str:
-    return f"{ENSEMBLE_MODEL_NAME} median issued {issue_date}"
+    return f"ECMWF-Mamba median · {issue_date}"
 
 
 def _reference_median(vm: VisualizationManager, entry: list):
@@ -463,7 +481,7 @@ def test_t2_the_hydrograph_traces_are_left_untouched():
 # T3 -- the stamp and the label, together or not at all
 # ---------------------------------------------------------------------------
 
-def test_t3_the_trace_meta_is_exactly_the_forecast_stamp():
+def test_t3_the_trace_meta_holds_the_exact_forecast_stamp():
     vm = VisualizationManager()
     fig = _base_fig(vm)
 
@@ -471,8 +489,8 @@ def test_t3_the_trace_meta_is_exactly_the_forecast_stamp():
         fig, vm, _dm(mamba=_mamba_entry(issue_date="2026-12-20")), SITE)
 
     (trace,) = _mamba_traces(fig)
-    assert trace.meta == {png_cache_manager.FORECAST_META_KEY: {
-        "issue_date": "2026-12-20", "source": "ECMWF-Mamba"}}
+    assert trace.meta[png_cache_manager.FORECAST_META_KEY] == {
+        "issue_date": "2026-12-20", "source": "ECMWF-Mamba"}
 
 
 def test_t3_the_label_text_is_exact_and_visible():
@@ -483,7 +501,7 @@ def test_t3_the_label_text_is_exact_and_visible():
         fig, vm, _dm(mamba=_mamba_entry(issue_date="2026-12-20")), SITE)
 
     labels = [a for a in _annotations(fig)
-              if a.text == f"{ENSEMBLE_MODEL_NAME} median issued 2026-12-20"]
+              if _label_text(a) == "ECMWF-Mamba median · 2026-12-20"]
     assert len(labels) == 1, _annotation_texts(fig)
     assert _is_visible(labels[0])
 
@@ -498,7 +516,7 @@ def test_t3_exactly_one_annotation_is_added():
     assert len(_annotations(fig)) == n_before + 1, _annotation_texts(fig)
 
 
-def test_t3_the_label_is_coloured_like_the_median_line():
+def test_t3_the_label_is_not_in_the_series_colour_but_samples_it():
     vm = VisualizationManager()
     fig = _base_fig(vm)
 
@@ -506,8 +524,9 @@ def test_t3_the_label_is_coloured_like_the_median_line():
 
     (trace,) = _mamba_traces(fig)
     (label,) = _mamba_labels(fig)
-    assert label.font.color == trace.line.color
-    assert label.font.color is not None
+    # R3: dark ink for the words, the line's colour only in the sample.
+    assert label.font.color != trace.line.color
+    assert trace.line.color.lower() in label.text.lower()
 
 
 def test_t3_the_stamped_figure_satisfies_the_publish_guard():
@@ -572,7 +591,7 @@ def test_t3_property_trace_and_label_arrive_together_or_not_at_all(case):
         assert len(_annotations(fig)) == n_annotations + 1
         (trace,) = _mamba_traces(fig)
         (label,) = _mamba_labels(fig)
-        assert label.text == _expected_label(issue)
+        assert _label_text(label) == _expected_label(issue)
         assert trace.meta[png_cache_manager.FORECAST_META_KEY]["issue_date"] == issue
         assert _ys(trace) == pytest.approx(list(frame["q50"]))
         assert png_cache_manager.undated_forecast_traces(fig) == []
@@ -661,8 +680,8 @@ def test_t4_a_stale_run_is_still_drawn_under_its_own_old_date():
 
     (trace,) = _mamba_traces(fig)
     assert trace.visible is True
-    assert trace.meta == {png_cache_manager.FORECAST_META_KEY: {
-        "issue_date": "2026-12-17", "source": "ECMWF-Mamba"}}
+    assert trace.meta[png_cache_manager.FORECAST_META_KEY] == {
+        "issue_date": "2026-12-17", "source": "ECMWF-Mamba"}
     assert _ys(trace) == pytest.approx(list(entry[0]["data"]["q50"]))
     texts = _annotation_texts(fig)
     assert texts.count(_expected_label("2026-12-17")) == 1, texts
@@ -681,7 +700,7 @@ def test_t4_a_stale_run_keeps_the_drawers_colour_and_a_matching_label():
     (trace,) = _mamba_traces(fig)
     (label,) = _mamba_labels(fig)
     assert trace.line.color == reference.line.color
-    assert label.font.color == trace.line.color
+    assert trace.line.color.lower() in label.text.lower()
 
 
 # ---------------------------------------------------------------------------
@@ -698,15 +717,15 @@ def test_t5_both_labels_are_on_the_image_and_visible(cache_dirs, monkeypatch):
     assert out["status"] == "rebuilt"
     fig = out["figure"]
     nwrfc_labels = [a for a in _annotations(fig)
-                    if isinstance(a.text, str) and a.text.startswith("NWRFC forecast issued")]
+                    if _label_text(a).startswith("NWRFC · ")]
     mamba_labels = [a for a in _annotations(fig)
-                    if a.text == _expected_label("2026-12-20")]
+                    if _label_text(a) == _expected_label("2026-12-20")]
     assert len(nwrfc_labels) == 1 and len(mamba_labels) == 1, _annotation_texts(fig)
     assert _is_visible(nwrfc_labels[0]) and _is_visible(mamba_labels[0])
     assert len(_annotations(fig)) == 2, _annotation_texts(fig)
 
 
-def test_t5_the_two_labels_do_not_share_a_y_position(cache_dirs, monkeypatch):
+def test_t5_the_two_labels_do_not_share_a_position(cache_dirs, monkeypatch):
     _cache_a_base(VisualizationManager())
     dm = _dm(mamba=_mamba_entry(), nwrfc=[_nwrfc_run(0, 1500.0)])
 
@@ -714,15 +733,14 @@ def test_t5_the_two_labels_do_not_share_a_y_position(cache_dirs, monkeypatch):
 
     fig = out["figure"]
     (nwrfc_label,) = [a for a in _annotations(fig)
-                      if isinstance(a.text, str) and a.text.startswith("NWRFC")]
+                      if _label_text(a).startswith("NWRFC")]
     (mamba_label,) = _mamba_labels(fig)
-    assert nwrfc_label.y is not None and mamba_label.y is not None
-    assert nwrfc_label.y != mamba_label.y, \
-        f"both labels at y={nwrfc_label.y}: one is drawn over the other"
-    # Both are pinned to the plot area, so they stay on the image whatever the
-    # clipped data range is.
-    assert mamba_label.yref == "paper" and mamba_label.xref == "paper"
-    assert 0.0 <= mamba_label.y <= 1.0 and 0.0 <= mamba_label.x <= 1.0
+    positions = [(a.x, a.y, a.xshift, a.yshift) for a in (nwrfc_label, mamba_label)]
+    assert positions[0] != positions[1], f"one label is drawn over the other: {positions}"
+    # Both sit above the plot area (R3), so they never cover data.
+    for label in (nwrfc_label, mamba_label):
+        assert label.yref == "paper" and label.xref == "paper"
+        assert label.y >= 1.0
 
 
 def test_t5_both_traces_are_drawn_and_both_are_dated(cache_dirs, monkeypatch):
@@ -757,7 +775,7 @@ def test_t5_the_nwrfc_label_and_trace_are_exactly_as_without_the_median(
 
     def _nwrfc_label(fig):
         (label,) = [a for a in _annotations(fig)
-                    if isinstance(a.text, str) and a.text.startswith("NWRFC")]
+                    if _label_text(a).startswith("NWRFC")]
         return label.to_plotly_json()
 
     assert _nwrfc_label(both) == _nwrfc_label(alone)
@@ -787,7 +805,7 @@ def test_t5_same_day_runs_still_get_one_label_each(cache_dirs, monkeypatch):
 
     texts = _annotation_texts(out["figure"])
     assert texts.count(_expected_label(today_pacific)) == 1, texts
-    assert sum(t.startswith("NWRFC forecast issued") for t in texts) == 1, texts
+    assert sum(t.startswith("NWRFC · ") for t in texts) == 1, texts
 
 
 # ---------------------------------------------------------------------------
@@ -936,7 +954,7 @@ def test_t6_a_refused_run_still_publishes_the_hydrograph_and_nwrfc(
     assert not any(ENSEMBLE_MODEL_NAME in (t.name or "") for t in fig.data), \
         [t.name for t in fig.data]
     assert len(_nwrfc_traces(fig)) == 1, "NWRFC must survive a refused Mamba run"
-    assert sum("issued" in t for t in _annotation_texts(fig)) == 1
+    assert [t[:7] for t in _annotation_texts(fig)] == ["NWRFC ·"]
     assert out["forecast_drawn"] is True
 
 
@@ -1136,7 +1154,7 @@ def test_t8_the_rebuilt_thumbnail_passes_the_guard_and_fails_it_without_its_labe
 
     # Take the median's label off the picture: the same figure is now refused.
     fig.layout.annotations = tuple(
-        a for a in _annotations(fig) if a.text != _expected_label(mamba_date))
+        a for a in _annotations(fig) if _label_text(a) != _expected_label(mamba_date))
     assert len(_annotations(fig)) == 1, "only the NWRFC label should be left"
 
     with caplog.at_level(logging.DEBUG, logger="usgs_dashboard.data.png_cache_manager"):
@@ -1191,7 +1209,10 @@ def test_t9_nwrfc_alone_still_counts_as_a_forecast_drawn(cache_dirs, monkeypatch
 
 
 def test_t9_no_other_forecast_source_is_on_the_thumbnail(cache_dirs, monkeypatch):
-    """ResidCast, MuTHRE, XGBoost, LSTM, EA-LSTM and Blended render on click."""
+    """MuTHRE, XGBoost, LSTM, EA-LSTM and Blended render on click.
+
+    ResidCast may be drawn since 2026-12-31 (P1); none is offered here.
+    """
     _cache_a_base(VisualizationManager())
     dm = _dm(mamba=_mamba_entry(), nwrfc=[_nwrfc_run(0, 1500.0)])
 
@@ -1204,9 +1225,8 @@ def test_t9_no_other_forecast_source_is_on_the_thumbnail(cache_dirs, monkeypatch
             f"{fragment} must not be in a thumbnail: {names}"
     for text in _annotation_texts(fig):
         assert not any(fragment in text for fragment in FORBIDDEN_SOURCE_FRAGMENTS), text
-    assert dm.get_resid_cast_forecasts.call_count == 0
     assert dm.get_blended_forecasts.call_count == 0
-    # The 9999 cfs decoy every other accessor returns is nowhere on the image.
+    # The 9999 cfs decoy the blended accessor returns is nowhere on the image.
     # Checked on the traces drawn during the rebuild; the cached base's own
     # traces come back from JSON as binary-encoded dicts and are skipped.
     drawn_now = [t for t in fig.data
@@ -1215,11 +1235,18 @@ def test_t9_no_other_forecast_source_is_on_the_thumbnail(cache_dirs, monkeypatch
     assert not any(9999.0 in _ys(t) for t in drawn_now)
 
 
-def test_t9_the_thumbnail_carries_exactly_two_stamped_forecasts(cache_dirs, monkeypatch):
-    """One NWRFC trace out of five runs, one Mamba median, and nothing else."""
+def test_t9_the_thumbnail_carries_exactly_one_stamped_forecast_per_source(
+        cache_dirs, monkeypatch):
+    """One NWRFC and one ResidCast trace out of five runs each, one Mamba median.
+
+    Was "exactly two" until ResidCast was allowed on 2026-12-31 (P1).
+    """
     _cache_a_base(VisualizationManager())
     runs = [_nwrfc_run(-n, 1000.0 + n) for n in range(5)]
     dm = _dm(mamba=_mamba_entry(), nwrfc=runs)
+    dm.get_resid_cast_forecasts.return_value = [
+        dict(run, model_label="ResidCast", model_key="selection/composite",
+             source="resid_cast") for run in runs]
 
     out = _published(monkeypatch, dm)
 
@@ -1228,7 +1255,7 @@ def test_t9_the_thumbnail_carries_exactly_two_stamped_forecasts(cache_dirs, monk
                if isinstance(getattr(t, "meta", None), dict)
                and png_cache_manager.FORECAST_META_KEY in t.meta]
     sources = sorted(t.meta[png_cache_manager.FORECAST_META_KEY]["source"] for t in stamped)
-    assert sources == ["ECMWF-Mamba", "NWRFC"], sources
+    assert sources == ["ECMWF-Mamba", "NWRFC", "ResidCast"], sources
     mamba_named = [t for t in fig.data if ENSEMBLE_MODEL_NAME in (t.name or "")]
     assert len(mamba_named) <= 1, [t.name for t in mamba_named]
 
@@ -1278,7 +1305,7 @@ def test_t9_the_interactive_figure_still_draws_the_whole_fan():
                if isinstance(getattr(t, "meta", None), dict)
                and png_cache_manager.FORECAST_META_KEY in t.meta]
     assert stamped == [], "the thumbnail marker must stay out of the interactive figure"
-    assert not any("median issued" in t for t in _annotation_texts(fig))
+    assert not any(t.startswith("ECMWF-Mamba median") for t in _annotation_texts(fig))
 
 
 def test_t9_drawing_a_thumbnail_median_does_not_change_the_interactive_drawer():
