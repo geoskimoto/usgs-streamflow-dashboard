@@ -292,7 +292,7 @@ def _rebuild_plot_one(site_id: str, dm, vm, force: bool) -> tuple[str, str, floa
     instead. See plot_cache_manager._CACHE_CONTENT.
 
     Returns (site_id, status, elapsed_seconds).
-    Status is one of: 'rebuilt', 'skipped', 'error'.
+    Status is one of: 'rebuilt', 'skipped', 'no_data' (no flow this water year), 'error'.
     """
     from usgs_dashboard.data import plot_cache_manager
 
@@ -303,8 +303,8 @@ def _rebuild_plot_one(site_id: str, dm, vm, force: bool) -> tuple[str, str, floa
     try:
         current_year_data = dm.get_current_year_data(site_id)
         if current_year_data is None or current_year_data.empty:
-            logger.warning(f"  [{site_id}] No current year data")
-            return site_id, "error", time.perf_counter() - t0
+            logger.info(f"  [{site_id}] No current year data")
+            return site_id, "no_data", time.perf_counter() - t0
 
         statistics = dm.get_flow_statistics(site_id)
 
@@ -370,7 +370,7 @@ def cmd_rebuild_plots(args):
 
     os.makedirs(plot_cache_manager.PLOT_CACHE_DIR, exist_ok=True)
 
-    counters = {"rebuilt": 0, "skipped": 0, "error": 0}
+    counters = {"rebuilt": 0, "skipped": 0, "no_data": 0, "error": 0}
     total = len(site_ids)
     start_time = time.perf_counter()
 
@@ -382,7 +382,7 @@ def cmd_rebuild_plots(args):
         for i, future in enumerate(as_completed(futures), start=1):
             site_id, status, elapsed = future.result()
             counters[status] += 1
-            icon = {"rebuilt": "✅", "skipped": "⏭️ ", "error": "❌"}[status]
+            icon = {"rebuilt": "✅", "skipped": "⏭️ ", "no_data": "⚠️ ", "error": "❌"}[status]
             elapsed_str = f"{elapsed:.1f}s" if status != "skipped" else "—"
             print(
                 f"  [{i:>4}/{total}]  {icon}  {site_id:<15}  {status:<8}  {elapsed_str}",
@@ -395,6 +395,7 @@ def cmd_rebuild_plots(args):
         f"Done in {wall:.1f}s  |  "
         f"rebuilt={counters['rebuilt']}  "
         f"skipped={counters['skipped']}  "
+        f"no_data={counters['no_data']}  "
         f"errors={counters['error']}"
     )
     print(f"{'─'*60}\n")
@@ -764,6 +765,23 @@ def _add_recent_mean_key(fig, models: list[str]) -> None:
     _add_key_entry(fig, "dotted: recent mean, leads in common", "#4A5C73", sample="•••")
 
 
+def _base_without_current_flow(site_id: str, dm, vm):
+    """Historical bands for a gauge with no flow data this water year, else None.
+
+    Many forecast stations are discontinued gauges, so rebuild_plots has nothing to cache
+    for them. Never saved to the plot cache: the app would serve it on click in place of
+    the period-of-record view these gauges fall back to.
+    """
+    import pandas as pd
+
+    current = dm.get_current_year_data(site_id)
+    if not (isinstance(current, pd.DataFrame) and current.empty):
+        return None     # has data, so the missing JSON is rebuild_plots' to fix
+    return vm.create_water_year_base(
+        site_id=site_id, current_year_data=current,
+        statistics=dm.get_flow_statistics(site_id), data_manager=dm)
+
+
 def _rebuild_png_one(site_id: str, dm, vm,
                      force: bool) -> tuple[str, str, float, bool]:
     """
@@ -786,16 +804,18 @@ def _rebuild_png_one(site_id: str, dm, vm,
     if not force and png_cache_manager.exists(site_id):
         return site_id, "skipped", 0.0, False
 
-    if not plot_cache_manager.exists(site_id):
-        return site_id, "no_json", 0.0, False
-
     t0 = time.perf_counter()
     try:
-        fig_dict, _ = plot_cache_manager.get(site_id)
-        if fig_dict is None:
-            return site_id, "error", time.perf_counter() - t0, False
-
-        fig = go.Figure(fig_dict)
+        from_cache = plot_cache_manager.exists(site_id)
+        if from_cache:
+            fig_dict, _ = plot_cache_manager.get(site_id)
+            if fig_dict is None:
+                return site_id, "error", time.perf_counter() - t0, False
+            fig = go.Figure(fig_dict)
+        else:
+            fig = _base_without_current_flow(site_id, dm, vm)
+            if fig is None:
+                return site_id, "no_json", 0.0, False
 
         # Strip the interactive furniture first, so the issue-date label added
         # with the forecast below is not cleared along with it.
@@ -823,6 +843,10 @@ def _rebuild_png_one(site_id: str, dm, vm,
         _add_dated_resid_cast_forecast(fig, vm, dm, site_id)
         _add_dated_mamba_median(fig, vm, dm, site_id)
         _add_recent_mean_key(fig, _add_recent_means(fig, vm, dm, site_id))
+        if not from_cache and not any(
+                isinstance(t.meta, dict) and png_cache_manager.FORECAST_META_KEY in t.meta
+                for t in fig.data):
+            return site_id, "no_json", time.perf_counter() - t0, False
 
         # Compute today as day-of-water-year (1=Oct 1 … 366=Sep 30).
         # The stored figure uses a linear integer x-axis, not dates.
