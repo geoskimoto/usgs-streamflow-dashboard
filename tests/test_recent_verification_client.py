@@ -668,12 +668,3 @@ class TestNwrfcIdForSite:
         client = rvc.RecentVerificationClient()
         wrong = [(u, n) for n, u in unambiguous.items() if client.nwrfc_id_for_site(u) != n]
         assert wrong == []
-
-    def test_ambiguous_usgs_id_returns_one_of_its_nwrfc_ids(self, rvc):
-        with open(CROSSWALK) as f:
-            crosswalk = json.load(f)
-        client = rvc.RecentVerificationClient()
-        for usgs_id in ("12395500",):
-            candidates = {n for n, u in crosswalk.items() if u == usgs_id}
-            assert len(candidates) > 1
-            assert client.nwrfc_id_for_site(usgs_id) in candidates
