@@ -6,8 +6,9 @@ SIMPLIFIED: Reduced from 1,465 LOC to ~400 LOC (73% reduction)
 
 import pandas as pd
 import numpy as np
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Optional, Dict, Any, List
+import json
 import os
 import logging
 import threading
@@ -37,6 +38,8 @@ if _USE_BLENDED_FORECAST:
 from resid_cast.ensemble_forecast_adapter import EnsembleForecastAdapter
 from resid_cast.recent_verification_client import RecentVerificationClient, SourceUnavailable
 from ..utils import forecast_verification as fv
+from ..utils.flood_status import build_flood_status
+from . import nwps_client
 
 #: ARCHITECTURE.md 6.19 cutoff config. Read at call time so a test (or an
 #: operator) can point it elsewhere; a missing or unreadable file lists nothing.
@@ -92,6 +95,13 @@ class USGSDataManager:
         self._percentile_cache_lock = threading.Lock()
         self._percentile_refresh_event = threading.Event()
         self._percentile_bg_thread: threading.Thread = None
+
+        # NOAA flood categories (refreshed by a background thread; see flood_status.py)
+        self._flood_gauge_map: dict = self._load_flood_gauge_map()
+        self._flood_gauges: Optional[list] = None
+        self._flood_fetched_at: Optional[datetime] = None
+        self._flood_lock = threading.Lock()
+        self._flood_bg_thread: Optional[threading.Thread] = None
 
         # Date range cache (grows by one day each morning — refresh hourly)
         self._date_range_cache: dict = {}
@@ -1535,6 +1545,57 @@ class USGSDataManager:
         )
         self._percentile_bg_thread.start()
         logger.info("Percentile background refresh thread started")
+
+    # ------------------------------------------------------------------
+    # NOAA flood categories (map flood mode)
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _load_flood_gauge_map() -> dict:
+        """{usgs_id: {'lid', 'has_flood_level'}}, built by scripts/build_nwps_gauge_map.py."""
+        path = os.path.join(os.path.dirname(__file__), '../../config/nwps_gauges.json')
+        try:
+            with open(path) as f:
+                return json.load(f)
+        except (OSError, ValueError) as e:
+            logger.error(f"NOAA gauge map unavailable, flood mode will show no flood levels: {e}")
+            return {}
+
+    def get_flood_status(self, now: Optional[datetime] = None) -> dict:
+        """Flood class of every mapped gauge, from memory (never waits for NOAA)."""
+        with self._flood_lock:
+            gauges, fetched_at = self._flood_gauges, self._flood_fetched_at
+        gauge_map, now = self._flood_gauge_map or {}, now or datetime.now(timezone.utc)
+        try:
+            return build_flood_status(gauges, gauge_map, fetched_at, now)
+        except Exception as e:
+            logger.error(f"NOAA flood data unusable, showing no current data: {e}", exc_info=True)
+            return build_flood_status(None, gauge_map, None, now)
+
+    def refresh_flood_status(self) -> bool:
+        """Read NOAA once. On failure keep the last good data and its age, and return False."""
+        try:
+            gauges = nwps_client.fetch_gauges()
+        except Exception as e:
+            logger.error(f"NOAA flood status refresh failed: {e}")
+            return False
+        with self._flood_lock:
+            self._flood_gauges = gauges
+            self._flood_fetched_at = datetime.now(timezone.utc)
+        logger.info(f"NOAA flood status refreshed: {len(gauges)} gauges")
+        return True
+
+    def start_flood_background_refresh(self, interval_seconds: int = 900, retry_seconds: int = 120):
+        """Start the daemon thread that keeps the flood categories current. Call once at startup."""
+        if self._flood_bg_thread and self._flood_bg_thread.is_alive():
+            return
+
+        def _loop():
+            while True:
+                time.sleep(interval_seconds if self.refresh_flood_status() else retry_seconds)
+
+        self._flood_bg_thread = threading.Thread(target=_loop, daemon=True, name="flood-refresh")
+        self._flood_bg_thread.start()
 
 
 _data_manager_instance: Optional[USGSDataManager] = None

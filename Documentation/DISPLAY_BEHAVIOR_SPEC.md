@@ -64,6 +64,30 @@ The legend is rendered in the filter rail (`#map-legend`, built from the figure'
 3. Diamond NWRFC overlay on stations with active forecast products
 4. Orange highlight ring + inner circle for the currently selected station
 
+### Flood Status Coloring (optional mode)
+
+"Color gauges by" in the filter rail switches the map from flow vs normal (the default) to the National
+Weather Service flood category. The category is always NOAA's own, never computed here and never taken
+from ResidCast or ECMWF-Mamba. Classes: `utils/flood_status.py`; colors: `FLOOD_CLASS_CONFIG`.
+
+| Class (legend label) | NOAA category | Color | Size |
+|---|---|---|---|
+| Major flooding | `major` | `#5C0A3A` | 24 |
+| Moderate flooding | `moderate` | `#C4161C` | 20 |
+| Minor flooding | `minor` | `#E8731A` | 17 |
+| Near flood stage | `action` | `#F2C230` | 14 |
+| No flooding | `no_flooding`, `low_threshold` | `#7FA8C4` | 11 |
+| No current data | `obs_not_current`, `fcst_not_current`, `out_of_service`, missing, unknown | `#6B7075` hollow ring | 10 |
+| No flood level set | `not_defined`, or not a NOAA gauge | `#8A8F94` faint dot | 6 |
+
+- **Missing data must never look like "No flooding".** Any failure, gap or unknown value is gray.
+- Size means severity here, not drainage area. There are no white inner dots and no NWRFC overlay, because a white center means "no current data".
+- Two views: **Forecast peak** (default) and **Now**. The hover card always gives both.
+- "Hide gauges with no flood level" removes only that class.
+- NOAA is read every 15 minutes. Over 1 hour old, the note says so; over 3 hours, colors turn off.
+- The flow-date controls are disabled in this mode.
+- The counts in the note cover every gauge, including those hidden by filters. This matters for California, whose gauges are marked Inactive (no recent data in DataOps) and so are hidden by the default Active filter.
+
 ---
 
 ## 3. Filter Behavior

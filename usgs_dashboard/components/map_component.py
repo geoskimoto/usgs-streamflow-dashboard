@@ -15,6 +15,7 @@ import json
 logger = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Dict, List, Optional
+from ..utils.flood_status import FLOOD_CLASSES, site_class
 from ..utils.config import (
     MAP_CONFIG, GAUGE_COLORS, MAP_CENTER_LAT, MAP_CENTER_LON,
     MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL, DEFAULT_ZOOM_LEVEL
@@ -47,6 +48,27 @@ PERCENTILE_GROUP_CONFIG = [
 
 PERCENTILE_LABELS = {cfg[0]: cfg[1] for cfg in PERCENTILE_GROUP_CONFIG}
 
+# Flood mode: National Weather Service categories (usgs_dashboard/utils/flood_status.py).
+# Sizes are fixed, not scaled by drainage area, so that size means severity. The gray classes are
+# also told apart by shape: 'no_data' is a hollow ring, 'no_level' a small faint dot.
+FLOOD_CLASS_CONFIG = {
+    'no_level': {'label': 'No flood level set',   'color': '#8A8F94', 'opacity': 0.35, 'size': 6},
+    'no_data':  {'label': 'No current data',      'color': '#6B7075', 'opacity': 0.80, 'size': 10},
+    'none':     {'label': 'No flooding',          'color': '#7FA8C4', 'opacity': 0.95, 'size': 11},
+    'action':   {'label': 'Near flood stage',     'color': '#F2C230', 'opacity': 0.95, 'size': 14},
+    'minor':    {'label': 'Minor flooding',       'color': '#E8731A', 'opacity': 0.95, 'size': 17},
+    'moderate': {'label': 'Moderate flooding',    'color': '#C4161C', 'opacity': 0.95, 'size': 20},
+    'major':    {'label': 'Major flooding',       'color': '#5C0A3A', 'opacity': 0.95, 'size': 24},
+}
+_FLOOD_VIEW_LABELS = {'forecast': 'Forecast peak', 'now': 'Now'}
+_FLOOD_NO_DATA_LABELS = {'forecast': 'No current forecast', 'now': 'No current reading'}
+
+
+def flood_class_label(cls: str, view: str) -> str:
+    """Class name for the hover card, where 'no data' says which kind is missing."""
+    return _FLOOD_NO_DATA_LABELS[view] if cls == 'no_data' else FLOOD_CLASS_CONFIG[cls]['label']
+
+
 # Suppress native Plotly hoverlabel — custom map-hover-panel in app.py handles all station info
 _HOVERTEMPLATE = "<extra></extra>"
 
@@ -71,7 +93,10 @@ class ModernMapComponent:
                         map_style: str = 'open-street-map',
                         height: int = 700,
                         auto_fit_bounds: bool = True,
-                        percentile_bands: dict = None) -> go.Figure:
+                        percentile_bands: dict = None,
+                        color_mode: str = 'percentile',
+                        flood_status: dict = None,
+                        flood_view: str = 'forecast') -> go.Figure:
         """
         Create interactive map using modern px.scatter_map (no deprecation warnings).
         
@@ -85,6 +110,12 @@ class ModernMapComponent:
             Map style ('open-street-map', 'carto-positron', etc.)
         height : int
             Height of the map in pixels (default: 700)
+        color_mode : str
+            'percentile' (flow vs normal) or 'flood' (NOAA flood category)
+        flood_status : dict
+            USGSDataManager.get_flood_status(); used in flood mode only
+        flood_view : str
+            'forecast' (forecast peak) or 'now' (latest reading)
             
         Returns:
         --------
@@ -114,7 +145,10 @@ class ModernMapComponent:
         ]
         
         # Use go.Scattermap for all map styles with custom tile layers
-        fig = self._create_map_with_tiles(map_data, gauges_df, height, map_style)
+        flood_mode = color_mode == 'flood'
+        fig = self._create_map_with_tiles(
+            map_data, gauges_df, height, map_style,
+            traces=self._flood_traces(map_data, flood_status, flood_view) if flood_mode else None)
         for trace in fig.data:
             trace.hovertemplate = _HOVERTEMPLATE
         
@@ -133,15 +167,20 @@ class ModernMapComponent:
             )
         )
         
-        # Add white inner dots to all colored stations for consistent bordered-circle look
-        self._add_station_inner_dots(fig, map_data)
+        # Flood mode leaves both white-dot layers out: there, a white center means "no current data".
+        if not flood_mode:
+            # Add white inner dots to all colored stations for consistent bordered-circle look
+            self._add_station_inner_dots(fig, map_data)
 
-        # Add NWRFC overlay (diamond outline on top of band-colored circles)
-        self._add_nwrfc_overlay(fig, map_data)
+            # Add NWRFC overlay (diamond outline on top of band-colored circles)
+            self._add_nwrfc_overlay(fig, map_data)
 
         # Add selected gauge highlight if specified
         if selected_gauge and selected_gauge in gauges_df['site_id'].values:
-            self._add_selected_gauge_highlight(fig, gauges_df, selected_gauge)
+            if flood_mode:
+                self._add_flood_selection_ring(fig, map_data, selected_gauge, flood_status, flood_view)
+            else:
+                self._add_selected_gauge_highlight(fig, gauges_df, selected_gauge)
 
         return fig
     
@@ -285,12 +324,13 @@ class ModernMapComponent:
     }
 
     def _create_map_with_tiles(self, map_data: pd.DataFrame, gauges_df: pd.DataFrame,
-                               height: int = 700, map_style: str = 'usgs-national') -> go.Figure:
-        """Render station traces onto any raster tile basemap."""
+                               height: int = 700, map_style: str = 'usgs-national',
+                               traces: list = None) -> go.Figure:
+        """Render station traces (default: the percentile classes) onto any raster tile basemap."""
         tile = self._TILE_CONFIGS.get(map_style, self._TILE_CONFIGS['usgs-national'])
-        fig = go.Figure()
+        fig = go.Figure(data=traces)
 
-        for label, color, opacity, size_factor, band_keys in _PERCENTILE_CLASSES:
+        for label, color, opacity, size_factor, band_keys in ([] if traces is not None else _PERCENTILE_CLASSES):
             group_df = map_data[map_data['map_group'].isin(band_keys)]
             if group_df.empty:
                 continue
@@ -403,6 +443,41 @@ class ModernMapComponent:
             for _, row in df.iterrows()
         ]
 
+    def _flood_traces(self, map_data: pd.DataFrame, flood_status: dict, view: str) -> list:
+        """One trace per flood class, least important first so that flooding is drawn on top."""
+        other = 'now' if view == 'forecast' else 'forecast'
+        classes = map_data['site_id'].map(lambda s: site_class(flood_status, s, view))
+        traces = []
+        for rank, cls in enumerate(FLOOD_CLASSES):
+            group = map_data[classes == cls]
+            if group.empty:
+                continue
+            cfg = FLOOD_CLASS_CONFIG[cls]
+            customdata = [
+                row[:9] + [
+                    flood_class_label(cls, view),
+                    _FLOOD_VIEW_LABELS[view],
+                    f"{_FLOOD_VIEW_LABELS[other]}: "
+                    f"{flood_class_label(site_class(flood_status, row[0], other), other)}",
+                ]
+                for row in self._build_customdata(group)
+            ]
+            common = dict(lat=group['latitude'], lon=group['longitude'], mode='markers',
+                          customdata=customdata, legendgroup=cls)
+            traces.append(go.Scattermap(
+                marker=dict(size=cfg['size'], color=cfg['color'], opacity=cfg['opacity']),
+                text=group['station_name'],
+                name=f"{cfg['label']} ({len(group)})",
+                legendrank=len(FLOOD_CLASSES) - rank,   # the legend lists the most severe first
+                **common,
+            ))
+            if cls == 'no_data':   # Scattermap has no marker outline, so a white dot makes the ring
+                traces.append(go.Scattermap(
+                    marker=dict(size=cfg['size'] * 0.6, color='rgba(255, 255, 255, 0.95)'),
+                    showlegend=False, **common,
+                ))
+        return traces
+
     def _add_station_inner_dots(self, fig: go.Figure, map_data: pd.DataFrame):
         """Add white inner dots to all colored stations to create a bordered-circle appearance.
 
@@ -488,6 +563,22 @@ class ModernMapComponent:
             showlegend=False
         ))
     
+    def _add_flood_selection_ring(self, fig: go.Figure, map_data: pd.DataFrame, selected_gauge: str,
+                                  flood_status: dict, view: str):
+        """Ring the selected gauge and redraw it on top, so its flood color stays visible.
+
+        The solid orange highlight used in percentile mode would read as minor flooding here.
+        """
+        row = map_data[map_data['site_id'] == selected_gauge]
+        cfg = FLOOD_CLASS_CONFIG[site_class(flood_status, selected_gauge, view)]
+        size = max(cfg['size'], 10)
+        for ring, color in ((size + 14, '#0B1F33'), (size + 7, '#FFFFFF'), (size, cfg['color'])):
+            fig.add_trace(go.Scattermap(
+                lat=row['latitude'], lon=row['longitude'], mode='markers',
+                marker=dict(size=ring, color=color), name='Selected Gauge',
+                showlegend=False, hoverinfo='skip',
+            ))
+
     def _create_empty_map(self, map_style: str = "open-street-map") -> go.Figure:
         """Create empty map with specified basemap style."""
         fig = go.Figure()

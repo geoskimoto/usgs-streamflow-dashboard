@@ -156,6 +156,12 @@ SUBSET_CONFIG = {
 
 # App Settings
 APP_TITLE = 'Streamflow Dashboard - Western North America'
+
+# Shown next to any National Weather Service flood information.
+FLOOD_DISCLAIMER = (
+    "Flood levels and status from the National Weather Service. "
+    "Not for emergency decisions. Check official warnings."
+)
 APP_DESCRIPTION = 'Interactive dashboard for exploring streamflow data across Western US and British Columbia, Canada'
 
 APP_CONFIG = {
