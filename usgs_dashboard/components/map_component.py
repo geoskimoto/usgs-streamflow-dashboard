@@ -15,7 +15,7 @@ import json
 logger = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Dict, List, Optional
-from ..utils.flood_status import FLOOD_CLASSES, site_class
+from ..utils.flood_status import FLOOD_CLASSES, display_class, site_class
 from ..utils.config import (
     MAP_CONFIG, GAUGE_COLORS, MAP_CENTER_LAT, MAP_CENTER_LON,
     MIN_ZOOM_LEVEL, MAX_ZOOM_LEVEL, DEFAULT_ZOOM_LEVEL
@@ -52,7 +52,7 @@ PERCENTILE_LABELS = {cfg[0]: cfg[1] for cfg in PERCENTILE_GROUP_CONFIG}
 # Sizes are fixed, not scaled by drainage area, so that size means severity. The gray classes are
 # also told apart by shape: 'no_data' is a hollow ring, 'no_level' a small faint dot.
 FLOOD_CLASS_CONFIG = {
-    'no_level': {'label': 'No flood level set',   'color': '#8A8F94', 'opacity': 0.35, 'size': 6},
+    'no_level': {'label': 'No flood level known',   'color': '#8A8F94', 'opacity': 0.35, 'size': 6},
     'no_data':  {'label': 'No current data',      'color': '#6B7075', 'opacity': 0.80, 'size': 10},
     'none':     {'label': 'No flooding',          'color': '#7FA8C4', 'opacity': 0.95, 'size': 11},
     'action':   {'label': 'Near flood stage',     'color': '#F2C230', 'opacity': 0.95, 'size': 14},
@@ -445,23 +445,24 @@ class ModernMapComponent:
 
     def _flood_traces(self, map_data: pd.DataFrame, flood_status: dict, view: str) -> list:
         """One trace per flood class, least important first so that flooding is drawn on top."""
-        other = 'now' if view == 'forecast' else 'forecast'
-        classes = map_data['site_id'].map(lambda s: site_class(flood_status, s, view))
+        shown = {s: display_class(flood_status, s, view) for s in map_data['site_id']}
+        classes = map_data['site_id'].map(lambda s: shown[s][0])
         traces = []
         for rank, cls in enumerate(FLOOD_CLASSES):
             group = map_data[classes == cls]
             if group.empty:
                 continue
             cfg = FLOOD_CLASS_CONFIG[cls]
-            customdata = [
-                row[:9] + [
-                    flood_class_label(cls, view),
-                    _FLOOD_VIEW_LABELS[view],
-                    f"{_FLOOD_VIEW_LABELS[other]}: "
-                    f"{flood_class_label(site_class(flood_status, row[0], other), other)}",
-                ]
-                for row in self._build_customdata(group)
-            ]
+            customdata = []
+            for row in self._build_customdata(group):
+                own = shown[row[0]][1]
+                other = 'now' if own == 'forecast' else 'forecast'
+                other_label = flood_class_label(site_class(flood_status, row[0], other), other)
+                customdata.append(row[:9] + [
+                    flood_class_label(cls, own),
+                    _FLOOD_VIEW_LABELS[own],
+                    f"{_FLOOD_VIEW_LABELS[other]}: {other_label}",
+                ])
             common = dict(lat=group['latitude'], lon=group['longitude'], mode='markers',
                           customdata=customdata, legendgroup=cls)
             traces.append(go.Scattermap(
@@ -570,8 +571,8 @@ class ModernMapComponent:
         The solid orange highlight used in percentile mode would read as minor flooding here.
         """
         row = map_data[map_data['site_id'] == selected_gauge]
-        cfg = FLOOD_CLASS_CONFIG[site_class(flood_status, selected_gauge, view)]
-        size = max(cfg['size'], 10)
+        cfg = FLOOD_CLASS_CONFIG[display_class(flood_status, selected_gauge, view)[0]]
+        size = cfg['size']
         for ring, color in ((size + 14, '#0B1F33'), (size + 7, '#FFFFFF'), (size, cfg['color'])):
             fig.add_trace(go.Scattermap(
                 lat=row['latitude'], lon=row['longitude'], mode='markers',

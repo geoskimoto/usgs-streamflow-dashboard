@@ -29,7 +29,7 @@ from usgs_dashboard.components.map_component import get_map_component
 from usgs_dashboard.components.viz_manager import get_visualization_manager
 from usgs_dashboard.components.filter_panel import SimplifiedFilterPanel
 from usgs_dashboard.utils.station_url import station_path, parse_station_site_id, is_station_page
-from usgs_dashboard.utils.flood_status import site_class, status_note
+from usgs_dashboard.utils.flood_status import display_class, is_flooding, status_note
 from usgs_dashboard.utils.config import (
     APP_TITLE, FLOOD_DISCLAIMER, APP_DESCRIPTION, GAUGE_COLORS,
     TARGET_STATES, DEFAULT_ZOOM_LEVEL, SUBSET_CONFIG, ENSEMBLE_MODEL_NAME
@@ -601,6 +601,9 @@ def create_main_content():
                     dbc.Badge(id="gauge-count-badge", color="info"),
                     className="map-chip",
                 ),
+                html.Div("Flood colors are more than 3 hours old. Reload the page to update them.",
+                         id="flood-expired-banner", className="flood-expired-banner",
+                         role="alert", style={"display": "none"}),
                 dcc.Loading(
                     id="loading-map",
                     type="default",
@@ -1036,6 +1039,24 @@ def toggle_flood_controls(color_mode):
     return {} if flood else {'display': 'none'}, flood, flood, flood
 
 
+# Ages the flood colors in the browser too: if the server can't be reached, nothing else would.
+# The 3 hours match flood_status.EXPIRED_AFTER.
+app.clientside_callback(
+    """
+    function(n, status, colorMode) {
+        var age = status && status.fetched_at ? Date.now() - Date.parse(status.fetched_at) : 0;
+        var expired = colorMode === 'flood' && age > 3 * 60 * 60 * 1000;
+        document.body.classList.toggle('flood-expired', expired);
+        return expired ? {} : {display: 'none'};
+    }
+    """,
+    Output('flood-expired-banner', 'style'),
+    Input('percentile-refresh-interval', 'n_intervals'),
+    Input('flood-status-store', 'data'),
+    Input('map-color-mode', 'value'),
+)
+
+
 @app.callback(
     Output('flood-status-note', 'children'),
     Input('flood-status-store', 'data'),
@@ -1403,10 +1424,13 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
     
     # Station status filter (Active / Inactive)
     if station_status and station_status != 'all' and 'station_status' in filtered_gauges.columns:
-        if station_status == 'active':
-            filtered_gauges = filtered_gauges[filtered_gauges['station_status'] == 'Active']
-        elif station_status == 'inactive':
-            filtered_gauges = filtered_gauges[filtered_gauges['station_status'] == 'Inactive']
+        wanted = {'active': 'Active', 'inactive': 'Inactive'}.get(station_status)
+        if wanted:
+            keep = filtered_gauges['station_status'] == wanted
+            if color_mode == 'flood':
+                # Some gauges NOAA reports on have no recent data here. Flooding ones always show.
+                keep |= filtered_gauges['site_id'].map(lambda s: is_flooding(flood_status, s)).astype(bool)
+            filtered_gauges = filtered_gauges[keep]
     
     # Drainage area filter - only apply if not at default range [0, 90000]
     if drainage_range and len(drainage_range) == 2:
@@ -1479,9 +1503,10 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
 
     # Flood mode option: drop gauges that have no flood level ("no current data" gauges stay)
     if color_mode == 'flood' and flood_hide and len(filtered_gauges) > 0:
-        has_level = filtered_gauges['site_id'].map(
-            lambda s: site_class(flood_status, s, flood_view) != 'no_level')
-        filtered_gauges = filtered_gauges[has_level]
+        keep = filtered_gauges['site_id'].map(
+            lambda s: display_class(flood_status, s, flood_view)[0] != 'no_level'
+            or is_flooding(flood_status, s))
+        filtered_gauges = filtered_gauges[keep]
 
     # Create map figure
     if len(filtered_gauges) > 0:
@@ -1771,7 +1796,7 @@ app.clientside_callback(
 # Triggered only when the user clicks a station; does not cause a full map rebuild.
 app.clientside_callback(
     """
-    function(selectedGauge, gaugesData, figure) {
+    function(selectedGauge, gaugesData, figure, colorMode) {
         if (!figure) return window.dash_clientside.no_update;
 
         // Remove any existing selection highlight traces
@@ -1793,7 +1818,26 @@ app.clientside_callback(
         }
         if (!gauge) return Object.assign({}, figure, {data: filteredData});
 
-        var name = gauge.station_name || gauge.site_id;
+        // Flood mode: ring the gauge and repeat its own color on top (same as the server's
+        // _add_flood_selection_ring). The orange dot below would read as minor flooding.
+        if (colorMode === 'flood') {
+            var own = filteredData.find(function(t) {
+                return t.marker && (t.customdata || []).some(function(row) {
+                    return String(row[0]) === String(selectedGauge);
+                });
+            });
+            if (!own) return Object.assign({}, figure, {data: filteredData});
+            var size = own.marker.size;
+            var rings = [[size + 14, '#0B1F33'], [size + 7, '#FFFFFF'], [size, own.marker.color]];
+            return Object.assign({}, figure, {data: filteredData.concat(rings.map(function(r) {
+                return {
+                    type: 'scattermap', mode: 'markers',
+                    lat: [gauge.latitude], lon: [gauge.longitude],
+                    marker: {size: r[0], color: r[1]},
+                    showlegend: false, hoverinfo: 'skip', name: 'Selected Gauge'
+                };
+            }))});
+        }
 
         return Object.assign({}, figure, {
             data: filteredData.concat([
@@ -1824,7 +1868,8 @@ app.clientside_callback(
     Output('gauge-map', 'figure', allow_duplicate=True),
     Input('selected-gauge-store', 'data'),
     [State('gauges-store', 'data'),
-     State('gauge-map', 'figure')],
+     State('gauge-map', 'figure'),
+     State('map-color-mode', 'value')],
     prevent_initial_call=True,
 )
 

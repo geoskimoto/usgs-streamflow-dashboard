@@ -50,11 +50,11 @@ def main():
     args = parser.parse_args()
 
     df = get_data_manager().load_regional_gauges()
-    stations = {r.site_id: (r.latitude, r.longitude)
-                for r in df[['site_id', 'latitude', 'longitude']].dropna().itertuples()}
+    stations = {r.site_id: (r.latitude, r.longitude, r.station_name)
+                for r in df[['site_id', 'latitude', 'longitude', 'station_name']].dropna().itertuples()}
     crosswalk = json.loads((ROOT / 'data' / 'nwrfc_usgs_crosswalk.json').read_text())
 
-    cells = {(round(lat / NEAR_DEG), round(lon / NEAR_DEG)) for lat, lon in stations.values()}
+    cells = {(round(lat / NEAR_DEG), round(lon / NEAR_DEG)) for lat, lon, _ in stations.values()}
 
     def near(g):
         y, x = round(g['latitude'] / NEAR_DEG), round(g['longitude'] / NEAR_DEG)

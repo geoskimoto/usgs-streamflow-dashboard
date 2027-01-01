@@ -120,3 +120,43 @@ App
 
 Flood levels on the plots, flood stage values on the hover card, "near flood" alerts, and any automatic
 switch to flood mode.
+
+## Follow-up (approved 2027-01-01)
+
+### Flooding gauges are shown even when marked Inactive
+
+DataOps marks California gauges Inactive (no recent data there), so the default Active filter hid two
+gauges forecast for major flooding.
+
+- **V1** In flood mode, a gauge in minor, moderate or major flooding in **either** view (now or forecast) passes the station-status filter, whatever that filter is set to.
+- **V2** It passes only that filter. Search, state, drainage area, basin, HUC and the forecast filters still apply to it.
+- **V3** `action`, `none`, `no_data` and `no_level` gauges get no exception.
+- **V4** Percentile mode is unchanged: no exception, even if flood data is loaded.
+- **V5** Without flood data (`None`, `waiting`, `expired`) nothing gets an exception and nothing fails.
+
+- **V6** The state filter starts with every state and province the dashboard has (OR, WA, ID, MT, NV, BC, CA, UT, CO, AZ). The old default left out the last four, which would have hidden the same gauges. They have no Active gauges, so the default map looks the same.
+
+Interface: `flood_status.is_flooding(status, site_id) -> bool` (either view).
+
+### Crosswalk rows that point at another river
+
+17 rows of `data/nwrfc_usgs_crosswalk.json` tied an NWRFC code to a gauge 2 to 70 km away, so that gauge
+showed another river's forecast (Fanno Creek: 4 cfs observed, 3,680 cfs forecast).
+
+- **W1** Repointed to NOAA's own USGS id: CRHO3 14113290, FRMO3 14206500, LGNO3 13318960, LSTO3 13330000, MADO3 13214000, NACW1 12494000.
+- **W2** Repointed to the dashboard gauge at the same place (within 0.1 km) on the same river: DCSO3 14200100, EASW1 12477000, IMNO3 13292000, KCPO3 14211499, PDTO3 14021000, TNAW1 12480000, WLAO3 14192500.
+- **W3** Removed, no certain gauge: ALFW1, CWMO3, PHLO3, SSFW1.
+- **W4** Their wrong gauges no longer resolve to those codes, in either resolver (`db_adapter._get_nwrfc_code` and the verification client). The ones with a code of their own still resolve to it: 12161000 GFLW1, 12395500 ATGW1, 14309500 GLNO3, 13215000 WARO3, 14033500 UMAO3, 13331500 MNMO3.
+- **W5** Every other row is unchanged.
+
+### Fixes from the independent review
+
+- **R1 Selection color.** Selecting a gauge in flood mode keeps its flood color visible: a dark and a white ring around a dot in the gauge's own class color and size, both in the server figure and in the browser-side highlight callback (inputs `selected-gauge-store`; it now also reads `map-color-mode`). `#FF4500` is used in percentile mode only.
+- **R2 No false all-clear.** When no gauge in the status has a real category (`none`, `action`, `minor`, `moderate`, `major`) in either view, `status_note` gives no counts and says NOAA's flood status can't be used right now.
+- **R3 Flooding now, no forecast.** In the forecast view, a gauge whose forecast class is `no_data` or `no_level` but which is in minor, moderate or major flooding now is drawn in its current class. Its hover data then reads: 9 the current class label, 10 `"Now"`, 11 `"Forecast peak: No current forecast"` (or `"Forecast peak: No flood level known"`). Interface: `flood_status.display_class(status, site_id, view) -> (cls, shown_view)`. In every other case it returns `(site_class(status, site_id, view), view)`. The now view is never replaced by the forecast.
+- **R4 Hide box.** It never removes a gauge for which `is_flooding` is true.
+- **R5 Matching by place.** A NOAA gauge that M1 leaves without a station is matched to the nearest dashboard station within 0.1 km, if the river names agree: the first word of each name is the same, ignoring case, punctuation and leading direction or fork words (N, S, E, W, NF, SF, EF, WF, MF, NORTH, SOUTH, EAST, WEST, MIDDLE, UPPER, UP, LOWER, FORK, FK, F). Such a match never displaces an M1 match. If both names give a branch (north, south, upper...), the branches must agree too, and a nearer gauge with a different river name doesn't block the match. `stations` values may be `(lat, lon)` or `(lat, lon, name)`; without names there is no match by place. Examples: OTTC1 "Deer Creek above Scott Road" and 11335700 "DEER C NR SLOUGHHOUSE CA" match; CLSC1 "Sacramento River at Moulton Weir" and "MOULTON WEIR SPILL TO BUTTE BASIN CA" do not.
+- **R6 Honest label.** `no_level` reads "No flood level known" (was "No flood level set"), because some gauges are only unmatched.
+- **R7 Expiry in the browser.** If the page can't reach the server, its data still ages out. A clientside callback on `percentile-refresh-interval`, `flood-status-store` and `map-color-mode` compares `fetched_at` with the clock. Over 3 hours old in flood mode, it shows the `flood-expired-banner` element and grays the map (body class `flood-expired`).
+
+Backlog (low): NOAA sometimes keeps `no_flooding` on a reading a day or more old (PLOI1: 95 h). The map follows NOAA.

@@ -7,6 +7,7 @@ Plan: docs/superpowers/plans/2027-01-01-flood-map-mode.md
 
 import logging
 import math
+import re
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -17,6 +18,7 @@ FLOOD_CLASSES = ('no_level', 'no_data', 'none', 'action', 'minor', 'moderate', '
 FLOODING = ('minor', 'moderate', 'major')
 
 MAX_MATCH_KM = 2.0
+MAX_PLACE_MATCH_KM = 0.1   # for a match by place and river name, with no id to go on
 LATE_AFTER = timedelta(hours=1)
 EXPIRED_AFTER = timedelta(hours=3)
 
@@ -54,25 +56,72 @@ def _has_flood_level(detail) -> bool:
     return False
 
 
+# Words that can come before a river's name, and the branch of the river each one means.
+_BRANCH_WORDS = {
+    'N': 'N', 'NORTH': 'N', 'NF': 'N', 'S': 'S', 'SOUTH': 'S', 'SF': 'S',
+    'E': 'E', 'EAST': 'E', 'EF': 'E', 'W': 'W', 'WEST': 'W', 'WF': 'W',
+    'M': 'M', 'MIDDLE': 'M', 'MF': 'M', 'UPPER': 'UP', 'UP': 'UP', 'LOWER': 'LOW',
+    'FORK': None, 'FK': None, 'F': None,
+}
+
+
+def _river(name):
+    """(first word of the river's name, set of branches), e.g. 'NF MATILIJA C' -> ('MATILIJA', {'N'})."""
+    words = re.findall(r'[A-Z0-9]+', str(name or '').upper())
+    branches = set()
+    while words and words[0] in _BRANCH_WORDS:
+        branches.add(_BRANCH_WORDS[words.pop(0)])
+    return (words[0] if words else None), branches - {None}
+
+
+def _same_river(name_a, name_b) -> bool:
+    (river_a, branch_a), (river_b, branch_b) = _river(name_a), _river(name_b)
+    # North Fork and South Fork can meet within 100 m, so two named branches must agree.
+    return river_a is not None and river_a == river_b and not (branch_a and branch_b and branch_a != branch_b)
+
+
 def match_gauges(nwps_gauges, details, stations, crosswalk) -> dict:
     """Map USGS ids to NOAA gauges: {usgs_id: {'lid', 'has_flood_level'}}.
+
+    `stations` is {usgs_id: (lat, lon)} or {usgs_id: (lat, lon, name)}.
 
     An id counts only when both agencies put the gauge in the same place: some crosswalk rows
     point at a different river tens of kilometres away.
     """
-    candidates = {}
+    candidates, left_over = {}, []
     for gauge in nwps_gauges:
         lid = gauge['lid']
         detail = details.get(lid) or {}
         for usgs_id in (detail.get('usgsId'), crosswalk.get(lid)):
             if not usgs_id or usgs_id not in stations:
                 continue
-            distance = _distance_km(gauge.get('latitude'), gauge.get('longitude'), *stations[usgs_id])
+            distance = _distance_km(gauge.get('latitude'), gauge.get('longitude'), *stations[usgs_id][:2])
             if distance <= MAX_MATCH_KM:
                 has_level = _has_flood_level(detail)
                 rank = (crosswalk.get(lid) != usgs_id, not has_level, distance, lid)
                 candidates.setdefault(usgs_id, []).append((rank, lid, has_level))
                 break
+        else:
+            left_over.append(gauge)
+
+    # NOAA lists no USGS id for many gauges: fall back to the same place on the same river.
+    by_id = set(candidates)
+    for gauge in left_over:
+        nearby = []
+        for usgs_id, station in stations.items():
+            if (usgs_id in by_id or len(station) < 3 or None in station[:2]
+                    or None in (gauge.get('latitude'), gauge.get('longitude'))
+                    or abs(station[0] - gauge['latitude']) > 0.01):   # cheap test first
+                continue
+            distance = _distance_km(gauge['latitude'], gauge['longitude'], *station[:2])
+            if distance <= MAX_PLACE_MATCH_KM and _same_river(gauge.get('name'), station[2]):
+                nearby.append((distance, usgs_id))
+        if nearby:
+            distance, usgs_id = min(nearby)
+            has_level = _has_flood_level(details.get(gauge['lid']))
+            candidates.setdefault(usgs_id, []).append(
+                ((True, not has_level, distance, gauge['lid']), gauge['lid'], has_level))
+
     return {
         usgs_id: {'lid': best[1], 'has_flood_level': best[2]}
         for usgs_id, best in ((k, min(v)) for k, v in sorted(candidates.items()))
@@ -135,6 +184,27 @@ def site_class(status, site_id, view) -> str:
     return ((status or {}).get('sites') or {}).get(site_id, {}).get(view, 'no_level')
 
 
+def is_flooding(status, site_id) -> bool:
+    """Flooding now or forecast to flood, by data recent enough to use."""
+    if (status or {}).get('state') not in ('fresh', 'late'):
+        return False
+    return any(site_class(status, site_id, view) in FLOODING for view in ('now', 'forecast'))
+
+
+def display_class(status, site_id, view):
+    """(class to draw, view it comes from).
+
+    A gauge flooding now with no forecast must not look empty in the forecast view, so there it
+    shows its current class. The reverse never happens: 'now' always means now.
+    """
+    cls = site_class(status, site_id, view)
+    if view == 'forecast' and cls in ('no_data', 'no_level'):
+        current = site_class(status, site_id, 'now')
+        if current in FLOODING:
+            return current, 'now'
+    return cls, view
+
+
 def count_flooding(status, view, site_ids=None) -> int:
     sites = (status or {}).get('sites') or {}
     ids = sites if site_ids is None else set(site_ids) & set(sites)
@@ -158,6 +228,10 @@ def status_note(status, site_ids=None) -> str:
     if state == 'expired':
         return (f"NOAA hasn't answered since {when}, more than 3 hours ago, "
                 "so flood colors are off until it does.")
+
+    sites = status.get('sites') or {}
+    if not any(cls in _REAL_CATEGORIES.values() for views in sites.values() for cls in views.values()):
+        return f"NOAA's flood status can't be used right now. Last read {when}."
 
     note = (f"{_gauges(count_flooding(status, 'forecast', site_ids))} forecast to flood, "
             f"{count_flooding(status, 'now', site_ids)} flooding now. Read from NOAA {when}.")

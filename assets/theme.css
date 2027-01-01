@@ -413,6 +413,14 @@ body.dark-mode ::-webkit-scrollbar-thumb { background-color: var(--line); border
 .flood-hide { font-size: 13px; }
 .flood-note { margin: 0; color: var(--fg-2); font-size: 12px; line-height: 1.4; }
 
+.flood-expired-banner {
+    position: absolute; top: 12px; left: 50%; transform: translateX(-50%); z-index: 6;
+    padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--radius);
+    background-color: var(--surface); color: var(--fg); box-shadow: var(--shadow);
+    font-size: 13px; font-weight: 600; text-align: center;
+}
+body.flood-expired #gauge-map { filter: grayscale(1); opacity: .6; }
+
 /* ---- Workspace: map + detail panel ---------------------------------------- */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .detail-panel {
