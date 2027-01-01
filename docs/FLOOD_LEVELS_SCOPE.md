@@ -111,7 +111,7 @@ statement for that level; a link to NOAA's page.
 ## 6. Flood colors on the map
 
 A switch above the legend: **Color by: Flow vs normal | Flood status**. In flood mode, a second choice:
-**Now | Forecast peak**. [D]
+**Forecast peak (default) | Now**. A "Hide gauges with no flood level" checkbox sits beside it, off by default. Decided 2027-01-01.
 
 | Class | From NOAA | Look |
 |---|---|---|
@@ -173,13 +173,16 @@ by a separate agent, then one independent review. That is stricter than a normal
 Show on the map legend and plot: "Flood levels and status from the National Weather Service. Not for emergency
 decisions. Check official warnings." Link each gauge to its NOAA page.
 
-## 10. Questions for the owner
+## 10. Decisions
 
-1. Should flood mode default to **now** or **forecast peak**? Suggested: forecast peak, since the aim is to see
-   trouble coming.
-2. In flood mode, should gauges with no flood level be **faint** or **hidden**? Suggested: faint, with a hide option.
-3. Should the map open in flood mode automatically when any gauge is forecast to flood? Suggested: no, but show a count.
-4. Is 15 minutes often enough?
+Decided by the owner, 2027-01-01:
+1. Flood mode opens on **forecast peak**, with "Now" as the other choice.
+2. Gauges with no flood level are **faint**, with an option to **hide** them. "No current data" gauges stay
+   visible when that option is on, because they do have a flood level.
+
+Still open, with the suggestion to use unless changed:
+3. Should the map open in flood mode automatically when a gauge is forecast to flood? Suggested: no, but show a count.
+4. Is refreshing every 15 minutes often enough? Suggested: yes.
 
 ## 11. Not checked
 
