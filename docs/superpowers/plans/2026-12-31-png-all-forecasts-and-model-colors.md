@@ -117,3 +117,19 @@ ResidCast corrects the NWRFC forecast, so no station may have one without the ot
   River). Both resolvers return AMRW1 for 12488500, which has no runs today, so that gauge shows no NWRFC forecast.
   12395500 is then the remaining ambiguous-gauge example in `tests/test_recent_verification_client.py`.
 - Not fixed: 12161000 has two plausible codes (GFLW1, SSFW1).
+
+### N. Stations with a forecast but no flow data this water year (owner, 2026-12-31)
+
+142 of the 645 forecast stations have no observation since October 1, so `rebuild_plots` cannot build their base plot and they
+got no PNG. They must get one, with no special note on the image.
+
+- **N1** `_rebuild_png_one`: when there is no JSON plot cache entry and `dm.get_current_year_data(site_id)` returns an **empty
+  DataFrame**, the base is built in memory with `vm.create_water_year_base(...)` from `dm.get_flow_statistics(site_id)` (historical
+  bands, mean, median) and the forecasts are drawn as usual. Status `rebuilt`. A station without history gets forecasts alone.
+- **N2** That base is **never saved** to the plot cache: the app serves a cached plot on click, and it would replace the
+  period-of-record view these gauges fall back to.
+- **N3** If no forecast is drawn on it, nothing is published: status `no_json`, `save` not called.
+- **N4** Unchanged: a station whose JSON entry is missing although it has current data (any non-empty or non-DataFrame result) is still
+  `no_json`, with no forecast fetched. A JSON entry, when present, is always used.
+- **N5** `_rebuild_plot_one` returns status `no_data` (not `error`) for a station without current data, logged below WARNING.
+  `cmd_rebuild_plots` counts and prints it separately and it does not make the command exit 1; real errors still do.

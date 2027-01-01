@@ -186,7 +186,9 @@ pytest -v -s tests/test_data_manager.py   # Specific file
 
 - **A hover PNG may carry a forecast only if its issue date is drawn on the image.** An image cannot be re-overlaid at render time, so its forecasts *are* baked in. `manage_cache` draws the newest NWRFC run, the newest ResidCast run and the ECMWF-Mamba **median** (no bands, no mean), each added together with its dated key entry, plus each model's recent mean (`_add_recent_means`; needs `USE_RECENT_VERIFICATION` on where the rebuild runs). `png_cache_manager.save()` **refuses to write** a figure holding a forecast trace (`meta["thumbnail_forecast"]`) whose ISO issue date is not in a visible annotation. That guard, not caller discipline, is what makes a baked-in forecast safe. "Newest available run" (`select_newest_run()`), not "issued today": DataOps' NWRFC pull runs at 02:30 PST, hours before NWRFC issues that Pacific day's forecasts.
 
-- **Nightly PNG set:** `rebuild_plots --all-forecasts --force`, then `rebuild_pngs --all-forecasts --force` (~650 stations: NWRFC, ResidCast or Mamba, Mamba-only and Canadian included). `--nwrfc` is only the ~250 stations in `config/resid_cast_stations.json` and leaves Mamba-only stations without a PNG.
+- **Forecast schedule (UTC), two rounds a day:** NWRFC pull 10:00 and 19:00 (DataOps pull configuration 2), ResidCast 12:30 and 19:10 (`resid-cast-forecast.timer`), `rebuild_plots` 13:30 and 20:15, `rebuild_pngs` 13:45 and 20:30 (`streamflowdash` crontab). The order matters: each job reads what the one before it wrote. `set_forecast_schedule.sh` sets all four. Morning images carry same-day Mamba and the previous day's NWRFC; same-day NWRFC arrives with the midday round. Plan: `docs/superpowers/plans/2026-12-31-twice-daily-forecast-schedule.md`.
+
+- **Scheduled PNG set:** `rebuild_plots --all-forecasts --force`, then `rebuild_pngs --all-forecasts --force` (~650 stations: NWRFC, ResidCast or Mamba, Mamba-only and Canadian included). `--nwrfc` is only the ~250 stations in `config/resid_cast_stations.json` and leaves Mamba-only stations without a PNG. About 140 of these gauges have no flow data this water year: `rebuild_plots` reports them as `no_data`, and `rebuild_pngs` draws them from the historical bands without writing a plot-cache entry.
 
 - **Hover PNG axes follow the forecasts, not the history.** The y-limit comes from the observed, forecast and recent-mean lines (`_sets_png_y_range`); percentile bands may run off the top. Window: 16 days back, 15 ahead, labelled with calendar dates. Plan: `docs/superpowers/plans/2026-12-31-png-all-forecasts-and-model-colors.md`.
 
@@ -214,7 +216,7 @@ Off by default; with the flag off the layout and callbacks are exactly as before
   issue-date × lead error grid, Mamba band coverage) and a "Show recent forecast performance" plot
   option (per-model mean-over-leads line plus one min–max band).
 - **Data flow:** `resid_cast/recent_verification_client.py` fetches raw payloads (verification API
-  `/daily/*` for NWRFC, resid-cast `/forecasts/?limit=20`, precip-runoff-cast `/issues/`) →
+  `/daily/*` for NWRFC, resid-cast `/forecasts/?limit=40`, precip-runoff-cast `/issues/`) →
   `utils/forecast_verification.py` (pure: normalise, pair, score) →
   `data_manager.get_recent_verification()` (hourly cache, per-source failure handling) →
   `components/verification_panel.py` and `viz_manager.add_recent_performance_overlay()`.
@@ -273,7 +275,7 @@ the blended-forecast data flow.
 
 1. `app.py` callback → `data_manager.get_resid_cast_forecasts(site_id, num_runs=5)`
 2. `ResidCastAdapter` dispatches to `ResidCastApiClient` (API mode) or `ResidCastDbClient` (direct DB mode) based on `RESID_CAST_USE_API` env var
-3. Client hits `GET /api/v1/stations/{nwrfc_id}/forecasts/?limit=5` on the resid-cast FastAPI service (port 8001)
+3. Client hits `GET /api/v1/stations/{nwrfc_id}/forecasts/?limit=10` on the resid-cast FastAPI service (port 8001); the adapter keeps the newest run per issue date, because two runs a day usually share one
 4. Results passed to `viz_manager._add_resid_cast_overlay()` — dashed traces, color-coded by model
 
 ### ~~Data flow on gauge selection — EA-LSTM precip-runoff~~ (RETIRED 2026-12-16)

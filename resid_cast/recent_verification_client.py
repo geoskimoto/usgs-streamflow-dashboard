@@ -144,10 +144,10 @@ class RecentVerificationClient:
         return self._follow_ups(source, base, token, follow)
 
     def fetch_resid_cast(self, nwrfc_id: str) -> list:
-        """The last 20 ResidCast runs for a station."""
+        """The last 40 ResidCast runs for a station: about 20 days at two a day."""
         status, body = self._first(
             "ResidCast", self._resid_cast_url,
-            f"/api/v1/stations/{nwrfc_id}/forecasts/", self._resid_cast_token, {"limit": 20},
+            f"/api/v1/stations/{nwrfc_id}/forecasts/", self._resid_cast_token, {"limit": 40},
         )
         if status == 404 or not isinstance(body, list):
             return []
