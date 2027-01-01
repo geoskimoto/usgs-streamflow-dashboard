@@ -171,7 +171,7 @@ main() {
   ops set
 
   step "Result"
-  systemctl list-timers resid-cast-forecast.timer --no-pager | head -2
+  systemctl list-timers resid-cast-forecast.timer --no-pager
   crontab -u "$SITE_USER" -l | grep -E 'manage_cache\.py'
   echo "Done. Backup: $BACKUP"
 }

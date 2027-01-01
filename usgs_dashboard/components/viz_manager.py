@@ -4,6 +4,7 @@ Visualization Manager for USGS Streamflow Dashboard
 Integrates streamflow analysis and visualization capabilities.
 """
 
+import base64
 import sys
 import os
 import re
@@ -758,6 +759,81 @@ class VisualizationManager:
                 fig, recent_verification, band_model=band_model, unit=unit)
 
         return fig
+
+    def add_flood_levels(self, fig: go.Figure, info: dict, unit: str = 'cfs') -> go.Figure:
+        """
+        Draw NOAA's flood levels across a water year plot. Never raises; mutates and returns ``fig``.
+
+        ``info`` is ``USGSDataManager.get_flood_levels()``. Call it last, on every render: which
+        levels are drawn depends on how high the other traces reach, and ratings change, so the
+        lines are never cached. They are shapes, not traces, to stay out of the hover and legend.
+        """
+        if not isinstance(info, dict) or info.get('state') != 'ok':
+            return fig
+        try:
+            from ..utils.flood_levels import HEADROOM, LEVEL_LABELS, LEVELS, levels_to_draw
+            from ..utils.units import convert_flow
+
+            top = self._highest_value(fig)
+            if top is None:
+                return fig
+            drawn = levels_to_draw(info['levels'], convert_flow(top, unit, 'cfs'))
+            color = plot_theme.FLOOD_LEVEL_COLORS['light']
+            shapes, notes, heights = [], [], []
+            for i, level in enumerate(drawn):
+                y = float(convert_flow(level['flow_cfs'], 'cfs', unit))
+                name = plot_theme.FLOOD_LEVEL_PREFIX + level['level']
+                label = LEVEL_LABELS[level['level']]
+                if level['stage_ft'] is not None:
+                    label += f" {level['stage_ft']:g} ft"
+                left = i % 2 == 0   # alternate sides: neighbouring levels can be very close
+                shapes.append(dict(
+                    type='line', name=name, xref='paper', x0=0, x1=1, yref='y', y0=y, y1=y,
+                    line=dict(color=color, dash='longdash', width=1 + 0.5 * LEVELS.index(level['level']))))
+                notes.append(dict(
+                    name=name, text=label, showarrow=False, xref='paper', yref='y', y=y,
+                    x=0.01 if left else 0.99, xanchor='left' if left else 'right', yanchor='middle',
+                    font=dict(size=10, color=color), bgcolor='#FFFFFF', borderpad=1))
+                heights.append(y)
+            for shape, note in zip(shapes, notes):
+                fig.add_shape(shape)
+                fig.add_annotation(note)
+            self._raise_forecast_window(fig, heights, HEADROOM)
+        except Exception as e:
+            logger.warning(f"Flood levels not drawn: {e}")
+        return fig
+
+    @staticmethod
+    def _highest_value(fig: go.Figure) -> Optional[float]:
+        """Largest y of any trace, or None."""
+        best = None
+        for trace in fig.data:
+            ys = getattr(trace, 'y', None)
+            if ys is None:
+                continue
+            if isinstance(ys, dict):   # packed array, as in a figure restored from the plot cache
+                ys = np.frombuffer(base64.b64decode(ys['bdata']), dtype=ys['dtype'])
+            values = pd.to_numeric(pd.Series(list(ys)), errors='coerce')
+            high = values[np.isfinite(values)].max()
+            if pd.notna(high) and (best is None or high > best):
+                best = float(high)
+        return best
+
+    @staticmethod
+    def _raise_forecast_window(fig: go.Figure, heights: list, headroom: float) -> None:
+        """Let the Forecast button's view include the next drawn level, if it is close."""
+        for menu in fig.layout.updatemenus:
+            for button in menu.buttons:
+                if button.label != 'Forecast' or not button.args:
+                    continue
+                relayout = dict(button.args[0])
+                window = relayout.get('yaxis.range')
+                if not window:
+                    continue
+                above = [y for y in heights if y > window[1]]
+                if above and min(above) <= headroom * window[1]:
+                    relayout['yaxis.range'] = [window[0], min(above) * 1.05]
+                    button.args = [relayout, *button.args[1:]]
 
     def add_recent_performance_overlay(self, fig: go.Figure, result: dict,
                                        band_model: str = None, unit: str = 'cfs') -> go.Figure:

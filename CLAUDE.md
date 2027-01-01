@@ -77,6 +77,10 @@ Design reference: `Documentation/design/map-first-mock.html`; plan and decisions
   `data_manager.get_flood_status()` → `utils/flood_status.py` (pure) → `map_component`. Missing or old data must never become
   "No flooding". `config/nwps_gauges.json` ties USGS ids to NOAA gauges; rebuild it with `scripts/build_nwps_gauge_map.py`
   (under a minute with a details cache) when stations are added. It accepts a pair only within 2 km.
+- **Flood levels on plots:** `data_manager.get_flood_levels()` reads one gauge's levels and rating curve when it is selected
+  (about 0.1 s, 3 s at most, kept 24 h in memory) → `utils/flood_levels.py` (pure) → `viz_manager.add_flood_levels()` and
+  `components/flood_panel.py`. Call `add_flood_levels` last: it reads the figure's height. Figures restored from the plot cache
+  can hold packed arrays (`{'bdata', 'dtype'}`), not lists. Plan: `docs/superpowers/plans/2027-01-01-flood-levels-on-plots.md`.
 - **Hover card:** deliberately a light card in both themes (the pre-rendered hover PNGs use the light plot theme). Do not add a
   callback that writes `#map-hover-panel`'s `style` (see `hover_zoom.js`).
 - **Callback ids are stable:** the redesign moved components without renaming them. `tests/test_layout_ids.py` guards the

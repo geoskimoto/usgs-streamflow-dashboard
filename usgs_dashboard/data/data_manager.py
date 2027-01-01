@@ -38,6 +38,7 @@ if _USE_BLENDED_FORECAST:
 from resid_cast.ensemble_forecast_adapter import EnsembleForecastAdapter
 from resid_cast.recent_verification_client import RecentVerificationClient, SourceUnavailable
 from ..utils import forecast_verification as fv
+from ..utils.flood_levels import build_levels, impacts_with_units, real_number
 from ..utils.flood_status import build_flood_status
 from . import nwps_client
 
@@ -102,6 +103,7 @@ class USGSDataManager:
         self._flood_fetched_at: Optional[datetime] = None
         self._flood_lock = threading.Lock()
         self._flood_bg_thread: Optional[threading.Thread] = None
+        self._flood_levels_cache: dict = {}   # lid -> {'levels', 'impacts', 'read_at', 'failed_at'}
 
         # Date range cache (grows by one day each morning — refresh hourly)
         self._date_range_cache: dict = {}
@@ -1584,6 +1586,117 @@ class USGSDataManager:
             self._flood_fetched_at = datetime.now(timezone.utc)
         logger.info(f"NOAA flood status refreshed: {len(gauges)} gauges")
         return True
+
+    _FLOOD_LEVELS_FRESH = timedelta(hours=24)
+    _FLOOD_LEVELS_USABLE = timedelta(days=7)
+    _FLOOD_LEVELS_RETRY = timedelta(minutes=2)
+
+    def get_flood_levels(self, site_id: str, now: Optional[datetime] = None) -> dict:
+        """NOAA's flood levels for one gauge, with its current and forecast stage. Never raises.
+
+        Levels are read when first asked for and kept for a day; if NOAA then fails, the old ones
+        are used for up to a week.
+        """
+        now = now or datetime.now(timezone.utc)
+        info = {'state': 'no_level', 'lid': None, 'levels': [], 'impacts': [],
+                'now': {'class': 'no_data', 'stage_ft': None, 'time': None},
+                'forecast': {'class': 'no_data', 'stage_ft': None, 'time': None}}
+        try:
+            entry = (self._flood_gauge_map or {}).get(site_id)
+            if not entry:
+                return info
+            info['lid'] = entry['lid']
+            info.update(self._flood_readings(site_id, entry['lid'], now))
+            if not entry['has_flood_level']:
+                return info
+            info['state'] = 'unavailable'
+            kept = self._flood_levels_for(entry['lid'], now)
+            if kept:
+                info.update(state='ok' if kept['levels'] else 'no_level',
+                            levels=kept['levels'], impacts=kept['impacts'])
+        except Exception as e:
+            logger.error(f"Flood levels failed for {site_id}: {e}", exc_info=True)
+            info['state'] = 'unavailable'
+        return info
+
+    def _flood_levels_for(self, lid: str, now: datetime) -> Optional[dict]:
+        """Kept levels for a NOAA gauge, read again when a day old. None if there are none to use."""
+        with self._flood_lock:
+            kept = dict(self._flood_levels_cache.get(lid) or {})
+        read_at, failed_at = kept.get('read_at'), kept.get('failed_at')
+        fresh = read_at is not None and now - read_at < self._FLOOD_LEVELS_FRESH
+        if not fresh and (failed_at is None or now - failed_at >= self._FLOOD_LEVELS_RETRY):
+            try:
+                answer = nwps_client.fetch_levels(lid)
+                kept = {'levels': build_levels(answer['detail'], answer['rating']),
+                        'impacts': impacts_with_units(answer['detail']),
+                        'read_at': now}
+            except Exception as e:
+                logger.warning(f"NOAA flood levels for {lid} failed: {e}")
+                kept['failed_at'] = now
+            with self._flood_lock:
+                self._flood_levels_cache[lid] = kept
+        read_at = kept.get('read_at')
+        return kept if read_at is not None and now - read_at <= self._FLOOD_LEVELS_USABLE else None
+
+    def flood_peak_flow_missing(self, site_id: str, now: Optional[datetime] = None) -> bool:
+        """True when NOAA forecasts a peak stage for this gauge but gives no flow for it. Never raises.
+
+        The NWRFC line then has a hole at the peak, which the plot can't show.
+        """
+        try:
+            entry = (self._flood_gauge_map or {}).get(site_id)
+            status = self.get_flood_status(now)
+            forecast_class = (status['sites'].get(site_id) or {}).get('forecast')
+            if (not entry or status['state'] not in ('fresh', 'late')
+                    or forecast_class in (None, 'no_data', 'no_level')):
+                return False
+            stage, flow = self._stage_and_flow(self._raw_gauge_status(entry['lid']).get('forecast'))
+            return stage is not None and flow is None
+        except Exception as e:
+            logger.warning(f"Forecast peak flow check failed for {site_id}: {e}")
+            return False
+
+    def _raw_gauge_status(self, lid: str) -> dict:
+        """NOAA's status block for one gauge from the 15-minute list, {} if it isn't there."""
+        with self._flood_lock:
+            gauges = self._flood_gauges or []
+        gauge = next((g for g in gauges if isinstance(g, dict) and g.get('lid') == lid), {})
+        return gauge.get('status') if isinstance(gauge.get('status'), dict) else {}
+
+    @staticmethod
+    def _stage_and_flow(part) -> tuple:
+        """(stage in ft, flow in cfs) of a NOAA reading. NOAA puts either one first, so go by the unit."""
+        stage = flow = None
+        for key in ('primary', 'secondary'):
+            value = real_number(part.get(key)) if isinstance(part, dict) else None
+            unit = part.get(f'{key}Unit') if value is not None else None
+            if unit == 'ft':
+                stage = value
+            elif unit in ('kcfs', 'cfs'):
+                flow = value * 1000 if unit == 'kcfs' else value
+        return stage, flow
+
+    def _flood_readings(self, site_id: str, lid: str, now: datetime) -> dict:
+        """Current and forecast class, stage and time, from the 15-minute list."""
+        status = self.get_flood_status(now)
+        classes = status['sites'].get(site_id) or {'now': 'no_data', 'forecast': 'no_data'}
+        raw = {}
+        if status['state'] in ('fresh', 'late'):
+            raw = self._raw_gauge_status(lid)
+
+        def reading(view, key):
+            part = raw.get(key) if isinstance(raw.get(key), dict) else {}
+            stage, flow = self._stage_and_flow(part)
+            try:
+                when = datetime.fromisoformat(str(part.get('validTime')).replace('Z', '+00:00'))
+                when = when.isoformat() if when.year > 1 and when.tzinfo else None
+            except ValueError:
+                when = None
+            found = {'class': classes[view], 'stage_ft': stage, 'time': when}
+            return found if flow is None else {**found, 'flow_cfs': flow}
+
+        return {'now': reading('now', 'observed'), 'forecast': reading('forecast', 'forecast')}
 
     def start_flood_background_refresh(self, interval_seconds: int = 900, retry_seconds: int = 120):
         """Start the daemon thread that keeps the flood categories current. Call once at startup."""

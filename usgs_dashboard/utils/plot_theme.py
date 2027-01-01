@@ -92,6 +92,13 @@ def apply_theme(fig: go.Figure, dark: bool) -> go.Figure:
     pal = _PALETTES["dark" if dark else "light"]
     fig.update_layout(template=template_name(dark))
     if dark:
+        for shape in fig.layout.shapes:
+            if (shape.name or "").startswith(FLOOD_LEVEL_PREFIX):
+                shape.line.color = FLOOD_LEVEL_COLORS["dark"]
+        for note in fig.layout.annotations:
+            if (note.name or "").startswith(FLOOD_LEVEL_PREFIX):
+                note.font.color = FLOOD_LEVEL_COLORS["dark"]
+                note.bgcolor = pal["surface"]
         for trace in fig.data:
             line = getattr(trace, "line", None)
             if line is not None and getattr(line, "color", None) == "black":
@@ -102,6 +109,11 @@ def apply_theme(fig: go.Figure, dark: bool) -> go.Figure:
                     font=dict(color=pal["menu_fg"], size=11))
     return fig
 
+
+# Flood level lines and labels: one brown for all four, told apart by their labels and line
+# width, because NOAA's yellow, orange, red and purple would clash with the forecast models.
+FLOOD_LEVEL_COLORS = {"light": "#7A4A2B", "dark": "#DDB08F"}
+FLOOD_LEVEL_PREFIX = "flood-level-"   # names the shapes and annotations, so apply_theme finds them
 
 # One colour per forecast model, everywhere: its latest forecast (solid), its recent
 # mean (dotted, with markers), the verification tab and the hover PNGs. Checked for
