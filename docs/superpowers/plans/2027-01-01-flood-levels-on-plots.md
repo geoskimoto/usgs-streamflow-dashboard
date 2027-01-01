@@ -87,7 +87,7 @@ Data
 - **G5** A failure or a slow answer never stops the plot from being drawn.
 
 App
-- **A1** Plot options gain "Show flood levels" (`flood_levels`), on by default. It controls the lines only; the panel always shows.
+- **A1** A checkbox "Show flood levels" beside the plot options (id `flood-levels-option`, value `['show']`, on by default). It is its own control, so `plot-options-checklist` and its pinned default are unchanged. It controls the lines only; the panel always shows. `update_multi_plots` takes it as a last argument, `flood_levels_option=None`, where None means on.
 - **A2** Works on `/station/<id>`, which has no filter rail, through the default.
 
 ## Steps
