@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from dash import html
 
 from ..utils.config import FLOOD_DISCLAIMER
-from ..utils.flood_levels import LEVEL_LABELS, impact_for
+from ..utils.flood_levels import LEVEL_LABELS, impact_to_show
 from ..utils.units import convert_flow, unit_label
 from .map_component import flood_class_label
 
@@ -29,18 +29,24 @@ def _stage(stage_ft) -> str:
     return f"{stage_ft:g} ft"
 
 
-def _flow(level, unit) -> str:
+def _level_flow(level, unit) -> str:
     if level['flow_cfs'] is None:
         return _NOTES.get(level['note'], "no flow value")
-    flow = convert_flow(level['flow_cfs'], 'cfs', unit)
+    return _flow(level['flow_cfs'], unit)
+
+
+def _flow(flow_cfs, unit) -> str:
+    flow = convert_flow(flow_cfs, 'cfs', unit)
     return f"{flow:,.0f} {unit_label(unit)}" if flow >= 10 else f"{flow:,.1f} {unit_label(unit)}"
 
 
-def _reading(title, reading, view):
-    """One line such as 'Forecast peak: 16.9 ft, Minor flooding, Jan 2, 4:00 AM Pacific'."""
+def _reading(title, reading, view, unit):
+    """One line such as 'Forecast peak: 16.9 ft, 9,200 cfs, Minor flooding, Jan 2, 4:00 AM Pacific'."""
     parts = []
     if reading['class'] != 'no_data' and reading['stage_ft'] is not None:
         parts.append(_stage(reading['stage_ft']))
+    if reading['class'] != 'no_data' and reading.get('flow_cfs') is not None:
+        parts.append(_flow(reading['flow_cfs'], unit))
     parts.append(flood_class_label(reading['class'], view))
     if reading['class'] != 'no_data' and reading['time']:
         t = datetime.fromisoformat(reading['time']).astimezone(_PACIFIC)
@@ -48,15 +54,21 @@ def _reading(title, reading, view):
     return html.Div([html.Span(f"{title}: ", className="flood-panel-key"), ", ".join(parts)])
 
 
-def _impact(info):
-    stages = [r['stage_ft'] for r in (info['now'], info['forecast'])
-              if r['class'] != 'no_data' and r['stage_ft'] is not None]
-    impact = impact_for(info['impacts'], max(stages) if stages else None)
+def _impact(info, unit):
+    readings = [r for r in (info['now'], info['forecast']) if r['class'] != 'no_data']
+
+    def highest(key):
+        return max((r[key] for r in readings if r.get(key) is not None), default=None)
+
+    impact = impact_to_show(info['impacts'], highest('stage_ft'), highest('flow_cfs'))
     if impact is None:
         return None
-    reached = bool(stages) and max(stages) >= impact['stage_ft']
+    key = 'flow_cfs' if 'flow_cfs' in impact else 'stage_ft'
+    top = highest(key)
+    reached = top is not None and top >= impact[key]
+    value = _flow(impact[key], unit) if key == 'flow_cfs' else _stage(impact[key])
     lead = "At" if reached else "If the river reaches"
-    return html.P([html.Strong(f"{lead} {_stage(impact['stage_ft'])}: "), impact['statement']],
+    return html.P([html.Strong(f"{lead} {value}: "), impact['statement']],
                   className="flood-panel-impact")
 
 
@@ -74,19 +86,19 @@ def build_flood_panel(info, unit='cfs', peak_flow_missing=False):
             html.Tr([
                 html.Td(LEVEL_LABELS[level['level']]),
                 html.Td(_stage(level['stage_ft']) if level['stage_ft'] is not None else "no stage"),
-                html.Td(_flow(level, unit)),
+                html.Td(_level_flow(level, unit)),
             ])
             for level in info['levels']
         ]
         body = [
-            _reading("Now", info['now'], 'now'),
-            _reading("Forecast peak", info['forecast'], 'forecast'),
+            _reading("Now", info['now'], 'now', unit),
+            _reading("Forecast peak", info['forecast'], 'forecast', unit),
             html.P(PEAK_FLOW_MISSING, className="flood-panel-warning") if peak_flow_missing is True else None,
             html.Table([
                 html.Thead(html.Tr([html.Th("Level"), html.Th("Stage"), html.Th("Flow")])),
                 html.Tbody(rows),
             ], className="flood-panel-table"),
-            _impact(info),
+            _impact(info, unit),
             link,
             html.P(PEAK_CAVEAT, className="flood-note"),
             html.P(FLOOD_DISCLAIMER, className="flood-note"),

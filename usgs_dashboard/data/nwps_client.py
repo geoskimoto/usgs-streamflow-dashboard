@@ -1,6 +1,8 @@
 """Flood categories and levels from NOAA's National Water Prediction Service (public, no key)."""
 
 from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
+from time import monotonic
 
 import requests
 
@@ -47,12 +49,22 @@ def _fetch_rating(lid, timeout) -> list:
     return body.get('data') or []
 
 
-def fetch_levels(lid: str, timeout: int = 6) -> dict:
+def fetch_levels(lid: str, timeout: int = 6, deadline: float = 3) -> dict:
     """One gauge's detail (flood levels, impacts) and rating curve: {'detail', 'rating'}.
 
     Raises on any failure but "no curve", so that a network fault is never kept as "no curve".
+
+    ``deadline`` is the longest wait in seconds for both together. ``timeout`` can't do that: it
+    limits the gap between bytes, so a trickling answer could hold up the site's only worker.
     """
-    with ThreadPoolExecutor(max_workers=2) as pool:
+    ends = monotonic() + deadline
+    pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix="nwps-levels")
+    try:
         detail = pool.submit(_get_json, f"{NWPS_URL}/{lid}", None, timeout)
         rating = pool.submit(_fetch_rating, lid, timeout)
-        return {'detail': detail.result(), 'rating': rating.result()}
+        return {'detail': detail.result(max(0, ends - monotonic())),
+                'rating': rating.result(max(0, ends - monotonic()))}
+    except FutureTimeout as e:
+        raise requests.Timeout(f"NOAA took longer than {deadline} s for {lid}") from e
+    finally:
+        pool.shutdown(wait=False, cancel_futures=True)   # don't wait for an abandoned request

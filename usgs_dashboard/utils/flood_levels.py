@@ -107,6 +107,53 @@ def levels_to_draw(levels, top_cfs) -> list:
     return [lv for lv in usable if lv['flow_cfs'] <= limit]
 
 
+def _dict(value) -> dict:
+    return value if isinstance(value, dict) else {}
+
+
+def _published(detail) -> tuple:
+    """NOAA's own (stages in ft, flows in cfs) for a gauge's levels, values above 0 only."""
+    flood = _dict(_dict(detail).get('flood'))
+    categories = [_dict(c) for c in _dict(flood.get('categories')).values()]
+
+    def values(key, unit_key, unit):
+        found = [real_number(c.get(key)) for c in categories] if flood.get(unit_key) == unit else []
+        return [v for v in found if v is not None and v > 0]
+
+    return values('stage', 'stageUnits', 'ft'), values('flow', 'flowUnits', 'cfs')
+
+
+def impacts_with_units(detail) -> list:
+    """NOAA's impact statements, with the ones listed by flow moved from 'stage' to 'flow' (cfs).
+
+    Where NOAA sets floods by flow it still calls the value 'stage', and one gauge (MUDN2) mixes
+    both. Each value takes the unit of the published level it is nearest to, by ratio.
+    """
+    stages, flows = _published(detail)
+
+    def distance(value, levels):
+        return min((abs(math.log(value / level)) for level in levels), default=math.inf)
+
+    impacts = _dict(_dict(detail).get('flood')).get('impacts')
+    items = []
+    for item in impacts if isinstance(impacts, list) else []:
+        value = real_number(item.get('stage')) if isinstance(item, dict) else None
+        if value is not None and value > 0 and distance(value, flows) < distance(value, stages):
+            item = {'flow': value, **{k: v for k, v in item.items() if k != 'stage'}}
+        items.append(item)
+    return items
+
+
+def impact_to_show(impacts, stage_ft, flow_cfs):
+    """The statement for the highest listed value reached, else the lowest one, by flow or by stage."""
+    by_flow = [{**i, 'stage': i['flow']} for i in impacts or [] if isinstance(i, dict) and 'flow' in i]
+    by_stage = [i for i in impacts or [] if isinstance(i, dict) and 'flow' not in i]
+    flow_item, stage_item = impact_for(by_flow, flow_cfs), impact_for(by_stage, stage_ft)
+    if flow_item and (real_number(flow_cfs) is not None or not stage_item):
+        return {'flow_cfs': flow_item['stage_ft'], 'statement': flow_item['statement']}
+    return stage_item
+
+
 def impact_for(impacts, stage_ft):
     """NOAA's statement for the highest listed stage at or below `stage_ft`, else for the lowest one."""
     usable = []

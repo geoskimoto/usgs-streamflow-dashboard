@@ -91,6 +91,20 @@ App
 - **A1** A checkbox "Show flood levels" beside the plot options (id `flood-levels-option`, value `['show']`, on by default). It is its own control, so `plot-options-checklist` and its pinned default are unchanged. It controls the lines only; the panel always shows. `update_multi_plots` takes it as a last argument, `flood_levels_option=None`, where None means on.
 - **A2** Works on `/station/<id>`, which has no filter rail, through the default.
 
+## Added after the independent review (2027-01-01)
+
+The review found that 20 gauges where NOAA sets floods by flow (19, plus MUDN2, which mixes both) list their
+impact statements by cfs in a field named `stage`, and give flow as `primary` and stage as `secondary`.
+
+- **R1** `flood_levels.impacts_with_units(detail) -> list`: each NOAA impact, with its value's unit worked out. The unit is that of the nearest published level, by ratio (`abs(log(value / level))`), among the levels' stages and flows above 0 (units as in L5). Equal distance, or no published flow: feet. Feet items are returned unchanged (`{'stage', 'statement', ...}`). Items in cfs become `{'flow': cfs, 'statement': ...}` with no `stage` key. The value and order are kept. Items that aren't dicts, or whose value is missing or not above 0, are returned unchanged. Never raises for odd input; missing impacts give `[]`. Checked on all 718 gauges: 2,647 values, 87 in cfs, none wrong.
+- **R2** `get_flood_levels` returns `impacts` from R1.
+- **R3** `flood_levels.impact_to_show(impacts, stage_ft, flow_cfs) -> {'stage_ft', 'statement'} | {'flow_cfs', 'statement'} | None`. With cfs items and a known `flow_cfs`: the highest cfs item at or below the flow, else the lowest cfs item. Otherwise, with feet items: as `impact_for`. Otherwise (only cfs items, no flow): the lowest cfs item. None without usable items. `impact_for` is unchanged.
+- **R4** The panel uses R3 with the higher of now and the forecast peak (stage and flow each on their own, ignoring `no_data` readings), and writes a cfs item as a flow in the display unit: "At 12,000 cfs: ..." once reached, "If the river reaches 12,000 cfs: ..." otherwise. A cfs value is never followed by "ft".
+- **R5** Readings take the stage from whichever of `primary` and `secondary` has unit `ft`, and the flow from whichever has `kcfs` (times 1000) or `cfs`. A reading has a `flow_cfs` key only when NOAA gives a flow; otherwise the key is absent and the reading is as before. Placeholders and other units are missing values.
+- **R6** The panel shows a reading's flow after its stage, in the display unit: "Forecast peak: 115.6 ft, 6,217 cfs, Near flood stage, ...". Without `flow_cfs` the line is as before. Not shown for `no_data`.
+- **R7** `flood_peak_flow_missing` is True only when the forecast has a stage and no flow, by unit as in R5 (not by position).
+- **R8** `fetch_levels(lid, timeout=6, deadline=3)`: returns or raises `requests.Timeout` within `deadline` seconds in total, even if NOAA hangs or sends its answer a byte at a time; it doesn't wait for the abandoned requests. `timeout` still goes to both requests. The site has one worker, so this wait holds up every visitor.
+
 ## Steps
 
 1. Tests. 2. `flood_levels.py`, client, data manager. 3. Lines, panel, option, theme colors.
@@ -100,3 +114,11 @@ App
 ## Not in this step
 
 Hover images (step 3), stage in hover, and estimating flood peaks from daily forecasts.
+
+## Backlog from the review (low, not fixed)
+
+- When a gauge's level details can't be loaded, the panel doesn't show the flood class it already knows (the map does).
+- Two overlapping first requests for a gauge: a late failure can replace good levels for up to 2 minutes.
+- Labels can overlap when the plot is far taller than the levels (MYNO3 with a 60,000 cfs axis).
+- ALMA3 (Alamo Lake): NOAA's curve looks like storage labelled as cfs.
+- Levels added by NOAA after `config/nwps_gauges.json` was built show as "No flood level known" until it is rebuilt.

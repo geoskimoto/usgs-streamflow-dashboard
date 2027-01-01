@@ -38,7 +38,7 @@ if _USE_BLENDED_FORECAST:
 from resid_cast.ensemble_forecast_adapter import EnsembleForecastAdapter
 from resid_cast.recent_verification_client import RecentVerificationClient, SourceUnavailable
 from ..utils import forecast_verification as fv
-from ..utils.flood_levels import build_levels, real_number
+from ..utils.flood_levels import build_levels, impacts_with_units, real_number
 from ..utils.flood_status import build_flood_status
 from . import nwps_client
 
@@ -1629,7 +1629,7 @@ class USGSDataManager:
             try:
                 answer = nwps_client.fetch_levels(lid)
                 kept = {'levels': build_levels(answer['detail'], answer['rating']),
-                        'impacts': (answer['detail'].get('flood') or {}).get('impacts') or [],
+                        'impacts': impacts_with_units(answer['detail']),
                         'read_at': now}
             except Exception as e:
                 logger.warning(f"NOAA flood levels for {lid} failed: {e}")
@@ -1651,8 +1651,8 @@ class USGSDataManager:
             if (not entry or status['state'] not in ('fresh', 'late')
                     or forecast_class in (None, 'no_data', 'no_level')):
                 return False
-            part = self._raw_gauge_status(entry['lid']).get('forecast') or {}
-            return real_number(part.get('primary')) is not None and real_number(part.get('secondary')) is None
+            stage, flow = self._stage_and_flow(self._raw_gauge_status(entry['lid']).get('forecast'))
+            return stage is not None and flow is None
         except Exception as e:
             logger.warning(f"Forecast peak flow check failed for {site_id}: {e}")
             return False
@@ -1664,6 +1664,19 @@ class USGSDataManager:
         gauge = next((g for g in gauges if isinstance(g, dict) and g.get('lid') == lid), {})
         return gauge.get('status') if isinstance(gauge.get('status'), dict) else {}
 
+    @staticmethod
+    def _stage_and_flow(part) -> tuple:
+        """(stage in ft, flow in cfs) of a NOAA reading. NOAA puts either one first, so go by the unit."""
+        stage = flow = None
+        for key in ('primary', 'secondary'):
+            value = real_number(part.get(key)) if isinstance(part, dict) else None
+            unit = part.get(f'{key}Unit') if value is not None else None
+            if unit == 'ft':
+                stage = value
+            elif unit in ('kcfs', 'cfs'):
+                flow = value * 1000 if unit == 'kcfs' else value
+        return stage, flow
+
     def _flood_readings(self, site_id: str, lid: str, now: datetime) -> dict:
         """Current and forecast class, stage and time, from the 15-minute list."""
         status = self.get_flood_status(now)
@@ -1674,13 +1687,14 @@ class USGSDataManager:
 
         def reading(view, key):
             part = raw.get(key) if isinstance(raw.get(key), dict) else {}
-            stage = real_number(part.get('primary')) if part.get('primaryUnit') == 'ft' else None
+            stage, flow = self._stage_and_flow(part)
             try:
                 when = datetime.fromisoformat(str(part.get('validTime')).replace('Z', '+00:00'))
                 when = when.isoformat() if when.year > 1 and when.tzinfo else None
             except ValueError:
                 when = None
-            return {'class': classes[view], 'stage_ft': stage, 'time': when}
+            found = {'class': classes[view], 'stage_ft': stage, 'time': when}
+            return found if flow is None else {**found, 'flow_cfs': flow}
 
         return {'now': reading('now', 'observed'), 'forecast': reading('forecast', 'forecast')}
 
