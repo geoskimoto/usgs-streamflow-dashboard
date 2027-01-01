@@ -421,6 +421,17 @@ body.dark-mode ::-webkit-scrollbar-thumb { background-color: var(--line); border
 }
 body.flood-expired #gauge-map { filter: grayscale(1); opacity: .6; }
 
+.flood-panel { display: grid; gap: 8px; margin-bottom: 1rem; padding: 12px 14px; font-size: 13px;
+    border: 1px solid var(--line); border-radius: var(--radius); background-color: var(--surface); }
+.flood-panel .rail-heading { margin: 0; }
+.flood-panel-key { color: var(--fg-2); }
+.flood-panel-table { width: 100%; }
+.flood-panel-table th { color: var(--fg-2); font-weight: 500; }
+.flood-panel-table th, .flood-panel-table td { padding: 3px 8px 3px 0; border-bottom: 1px solid var(--line); }
+.flood-panel-table td:nth-child(2) { white-space: nowrap; }
+.flood-panel-warning { margin: 0; padding-left: 8px; border-left: 3px solid #E8731A; line-height: 1.45; }
+.flood-panel-impact { margin: 0; line-height: 1.45; }
+
 /* ---- Workspace: map + detail panel ---------------------------------------- */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .detail-panel {

@@ -28,6 +28,7 @@ from usgs_dashboard.data import plot_cache_manager
 from usgs_dashboard.components.map_component import get_map_component
 from usgs_dashboard.components.viz_manager import get_visualization_manager
 from usgs_dashboard.components.filter_panel import SimplifiedFilterPanel
+from usgs_dashboard.components.flood_panel import build_flood_panel
 from usgs_dashboard.utils.station_url import station_path, parse_station_site_id, is_station_page
 from usgs_dashboard.utils.flood_status import display_class, is_flooding, status_note
 from usgs_dashboard.utils.config import (
@@ -284,6 +285,16 @@ def _plot_option_defaults():
     return defaults
 
 
+def _flood_levels_option(label_class=""):
+    """Switch for the flood level lines. Apart from the plot options, whose default list is fixed."""
+    return dbc.Checklist(
+        id="flood-levels-option",
+        options=[{"label": "Show flood levels", "value": "show"}],
+        value=["show"],
+        className=label_class,
+    )
+
+
 def create_header():
     """Slim sticky top bar: brand, view switch, flow-date picker, filter and theme toggles.
 
@@ -415,8 +426,8 @@ def create_sidebar():
                     options=_plot_option_items(
                         ["🔍 Enable plot zoom & pan", "📱 Responsive sizing", "🖼️ Show plot toolbar"]),
                     value=_plot_option_defaults(),
-                    className="mb-3"
                 ),
+                _flood_levels_option("mb-3"),
             ])
         ], className="mb-3"),
 
@@ -552,6 +563,7 @@ def create_public_sidebar():
                 value=_plot_option_defaults(),
                 className="rail-checklist",
             ),
+            _flood_levels_option("rail-checklist"),
         ], className="rail-section"),
 
     ]
@@ -1925,10 +1937,12 @@ def parse_highlight_years(text):
      Input('refresh-live-plot-btn', 'n_clicks'),
      Input('flow-unit-store', 'data')],
     [State('gauges-store', 'data'),
-     State('window-width-store', 'data')]
+     State('window-width-store', 'data')],
+    Input('flood-levels-option', 'value'),
 )
 def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_options,
-                       history_mode, dark_mode, refresh_n_clicks, flow_unit, gauges_data, window_width):
+                       history_mode, dark_mode, refresh_n_clicks, flow_unit, gauges_data, window_width,
+                       flood_levels_option=None):
     """Generate and display all streamflow plots for the selected site."""
     if not selected_gauge:
         return [html.P("Select a gauge on the map to view streamflow plots.", className="text-muted")], None, None
@@ -1973,6 +1987,14 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
     recent_verification = None
     if 'recent_performance' in (plot_options or []):
         recent_verification = data_manager.get_recent_verification(selected_gauge)
+    flood_info = None
+    try:
+        flood_info = data_manager.get_flood_levels(selected_gauge)
+    except Exception as e:
+        logger.warning(f"Flood levels failed for {selected_gauge}: {e}")
+    flood_panel = build_flood_panel(
+        flood_info, unit=flow_unit,
+        peak_flow_missing=data_manager.flood_peak_flow_missing(selected_gauge))
 
     # ── Water year plot: fast vs full-history paths ───────────────────────
     fast_fig_dict = None
@@ -1982,7 +2004,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
         # Full history path: fetch complete record, render with year traces
         streamflow_data = data_manager.get_streamflow_data(selected_gauge, display_unit=flow_unit)
         if streamflow_data is None or streamflow_data.empty:
-            return [dbc.Alert(f"No streamflow data available for site {selected_gauge}", color="warning")], None, None
+            return [dbc.Alert(f"No streamflow data available for site {selected_gauge}", color="warning"), flood_panel], None, None
         wy_fig = viz_manager.create_streamflow_plot(
             selected_gauge, streamflow_data,
             plot_type='water_year',
@@ -2037,7 +2059,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                 # Fall back to full period of record so historical stations are still viewable.
                 streamflow_data = data_manager.get_streamflow_data(selected_gauge, display_unit=flow_unit)
                 if streamflow_data is None or streamflow_data.empty:
-                    return [dbc.Alert(f"No streamflow data available for site {selected_gauge}", color="warning")], None, None
+                    return [dbc.Alert(f"No streamflow data available for site {selected_gauge}", color="warning"), flood_panel], None, None
                 wy_fig = viz_manager.create_streamflow_plot(
                     selected_gauge, streamflow_data,
                     plot_type='water_year',
@@ -2080,6 +2102,10 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                 cache_meta = {'cached': False, 'generated_at': now_iso, 'age_seconds': 0}
                 fast_fig_dict = wy_fig.to_dict()
 
+    # Flood levels go on last: which ones are drawn depends on how high everything else reaches.
+    if flood_levels_option is None or 'show' in flood_levels_option:
+        wy_fig = viz_manager.add_flood_levels(wy_fig, flood_info, unit=flow_unit)
+
     # ── Build plot option config ───────────────────────────────────────────
     selected_options = plot_options or []
     graph_config = {
@@ -2118,7 +2144,8 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
             dbc.CardBody([dcc.Graph(**graph_kwargs)])
         ], className="mb-3")
 
-    return [_card("Water Year Plot", wy_fig, graph_id='water-year-graph')], fast_fig_dict, cache_meta
+    return ([_card("Water Year Plot", wy_fig, graph_id='water-year-graph'), flood_panel],
+            fast_fig_dict, cache_meta)
 
 
 def _format_cache_age(seconds: float) -> str:

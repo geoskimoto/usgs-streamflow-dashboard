@@ -163,6 +163,14 @@ Else (Active or Unknown):
 - Statistics (bands, mean, median): `get_flow_statistics(site_id)` → parquet stats cache
 - Real-time: `get_realtime_data(site_id)` → last 48 hr at 15-min resolution
 
+### Flood Levels (all water year plots)
+
+- Lines for NOAA's near flood, minor, moderate and major levels, drawn last on every render and never cached (`viz_manager.add_flood_levels`). "Show flood levels" switches the lines; the panel under the plot always shows.
+- Drawn: every level the plotted data reaches, plus the next one up if it is within 1.5 times the tallest value. The panel lists them all.
+- The flow comes from NOAA's stage level through its current rating curve, never extended. There is no line when the level is outside the curve, when there is no curve, or when the curve and NOAA's published flow differ by more than a factor of 2. The panel says which.
+- NOAA can forecast a peak stage without a flow. The NWRFC line then misses the peak, and the panel warns about it.
+- Daily-average lines can sit below a flood peak, and the panel says so. Flood status is always NOAA's, never read off a line.
+
 ### Full History Plot ("Last 30 Years" / "Full Period of Record" Buttons)
 
 Triggered by user clicking a history button, or automatically for Inactive stations.
