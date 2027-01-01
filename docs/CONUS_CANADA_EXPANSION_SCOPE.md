@@ -21,6 +21,8 @@ It is feasible, and the forecast model is not the obstacle.
 - **Other centers' forecasts are easy to pull but patchy.** Only 2,363 of 8,022 forecast-capable points
   had a live forecast on January 1, and most run 3-7 days, not NWRFC's 10.
 
+**The plan is two phases, decided by the owner 2027-01-01: CONUS first, then Canada** (section 9).
+
 **One thing is worth doing early:** NOAA serves only the current forecast, so history from other centers
 can never be recovered later. Starting a small archive now costs about 2 GB a year and is what any
 future scoring or ResidCast expansion would depend on.
@@ -185,22 +187,47 @@ The website needs changes too:
 ResidCast learns from archived NWRFC forecasts. No such archive exists here for the other centers,
 so it stays in the Northwest until one is collected. It takes 40-47 minutes for 251 stations now.
 
-## 9. Recommended order
+## 9. Plan: CONUS first, then Canada
 
-Each phase is useful alone, and each can be a stopping point.
-
-| Phase | What | Size | Gate to continue |
+| | Today | After phase 1 (CONUS) | After phase 2 (+ Canada) |
 |---|---|---|---|
-| **0. Archive now** | Save every live forecast from all centers, twice a day. No display. | Small | None: history is lost each day it waits |
-| **1. Find out** | Time each Mamba stage. Score Mamba in all regions on past data. Recount live forecasts in spring. | Medium | Skill is acceptable in at least some regions |
-| **2. One pilot region** | California-Nevada or Colorado, end to end: observations, forecasts, Mamba, map, images on demand | Medium-large | Runs for a month without hand work |
-| **3. Infrastructure** | More disk (about 150-200 GB more, including room to work), backups, bulk pulls, fewer stored rows | Medium | Pilot data fits with room to spare |
-| **4. Rest of CONUS** | Region by region | Large | Each region passes its own skill check |
-| **5. Canada beyond BC** | Bulk Canadian feed, weather substitute for the north, ice handling | Large | |
+| US gauges reporting | 765 | 8,277 | 8,277 |
+| Canadian stations | 297 | 297 | 2,627 |
+| Live forecast points (Jan 1) | 359 | 2,321 | 2,321 |
+| Mamba basins | 512 | ~3,800 [E] | ~4,800 [E] |
+| Database | 26 GB | ~80-100 GB [E] | ~95-120 GB [E] |
+| Mamba model time, same card | ~100 s | ~12 min [E] | ~16 min [E] |
+| Image round at today's speed | ~20 min | ~2.5-3 h [E] | ~3-3.5 h [E] |
+
+Phase 1 keeps the 69 BC basins already running; Alaska's 42 live points are left out. **Phase 1 carries most of the cost:** storage, images on demand, the map and the
+skill check all have to be solved for CONUS. Canada then adds stations to a system that already works,
+plus three problems of its own.
+
+### Phase 1: CONUS
+
+| Step | What | Gate to continue |
+|---|---|---|
+| **1a. Archive now** | Save every live forecast from all centers, twice a day. No display. | None: history is lost each day it waits |
+| **1b. Find out** | Time each Mamba stage. Score Mamba by region on past data (section 12). Recount live forecasts in spring. | Skill is acceptable in at least some regions |
+| **1c. Pilot** | California-Nevada or Colorado, end to end: observations, forecasts, Mamba, map, images on demand | Runs for a month without hand work |
+| **1d. Infrastructure** | About 150-200 GB more disk including room to work, backups, bulk pulls, fewer stored rows | Pilot data fits with room to spare |
+| **1e. Roll out** | Region by region | Each region passes its own skill check |
 
 **Why California-Nevada or Colorado first:** their forecasts are nearly all flow (275 of 287 and 309 of
 311), dashboard states already include CA, NV, UT, AZ and CO, and the hydrology is the closest step from
 the Northwest. Heavy regulation is the main drawback.
+
+### Phase 2: Canada
+
+| Step | What | Gate to continue |
+|---|---|---|
+| **2a. Observations** | Bulk pull instead of one station at a time; join HYDAT history to the real-time feed | Full pull in under ~30 minutes |
+| **2b. Recent weather for the north** | URMA's rain grid stops at about 57 N, and its other fields stop further south in places. Choose a substitute and test it. | No clear loss of skill on BC basins, where both can be compared |
+| **2c. Mamba** | ~1,050 more basins, scored by region. River ice needs its own check: winter flows are often estimated. | Each region passes |
+| **2d. Official forecasts** | Look into the provincial forecast offices. NOAA has none for Canada. | Optional; Mamba can stand alone |
+
+To keep phase 2 cheap, phase 1 should avoid US-only assumptions: agency codes, time zones, units and
+drainage areas should be handled per station from the start.
 
 ## 10. Decisions for later
 
@@ -214,13 +241,43 @@ the Northwest. Heavy regulation is the main drawback.
 
 Server and GPU prices; map speed with 11,000 points; each Mamba stage; provincial Canadian forecasts;
 overlap between forecast points and Mamba basins; seasonal forecast coverage; licence terms for public
-redistribution of each source.
+redistribution of each source, GloFAS's included.
 
-## 12. Sources
+## 12. ECMWF
+
+"ECMWF forecasts" can mean two different things. Both reach all of CONUS and Canada.
+
+**Weather forecasts: already in use.** They drive Mamba. Each day's files are global and are cropped to the
+Northwest after download, so expanding needs no extra download. Only the crop and basin averages change.
+
+- **The past is archived publicly**, so nothing needs saving now. This project has already downloaded daily
+  runs back to 2024-03-06 from a public mirror. [M]
+- **That archive is what makes the regional skill check (step 1b) possible.** But only Northwest and BC basin
+  averages were kept, so the runs must be downloaded again. All 962 took about 7 days at 7.3 GB each; every third one
+  took about 2.3 days and is probably enough [M, project record]. The URMA history needs the same check.
+- **Do it once:** average over CONUS and Canadian basins in the same pass, so phase 2 needs no second
+  download.
+
+**River forecasts (GloFAS): not in use.** ECMWF runs this global flood model for Copernicus. From its dataset page, read 2027-01-01:
+
+- About 5 km grid, daily flow, 15 days ahead, 51 members, one run a day. Version 5.0 began 2026-12-09.
+- Forecast archive from 2023-07-26, so this also needs no saving now.
+- Open-Meteo offers it per location through a simple API (free without a key for non-commercial use), but
+  its page still describes version 4.
+
+It would be a useful fourth model: an independent comparison for Mamba, and the only other forecast found so far for most of
+Canada. Limits: each gauge must be matched to the right grid river by drainage area, small
+basins are poorly resolved at 5 km, and it is not corrected to local gauges here, so raw flows can be biased.
+Those last two are general expectations, not tested. Its licence, accuracy and release time were not confirmed.
+
+**Suggestion:** score GloFAS beside Mamba in step 1b, and display it only if it earns a place.
+
+## 13. Sources
 
 - NOAA: `api.water.noaa.gov/nwps/v1/gauges` (all gauges, status) and `/gauges/{id}/stageflow/forecast`.
 - USGS: `waterservices.usgs.gov/nwis/site`, daily mean discharge (00060, 00003), by state.
 - Environment Canada: `api.weather.gc.ca/collections/hydrometric-stations`, active and real-time.
+- GloFAS: `ewds.climate.copernicus.eu/datasets/cems-glofas-forecast`, `open-meteo.com/en/docs/flood-api`.
 - Mamba: `precip-runoff-models/tracks/caravan_ensemble/` `FINDINGS.md`, `ops/RUNBOOK.md`, `configs/`.
 - Stack: `~/projects/ARCHITECTURE.md`, `HANDOFF-nwrfc-domain-extension.md`, `BACKLOG-2026-12-16.md`.
 - Sizes and times: `streamflow_db` and `resid_cast` tables, `data_pull_logs`, rebuild output of 2026-12-31.
