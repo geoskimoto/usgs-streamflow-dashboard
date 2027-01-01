@@ -72,6 +72,11 @@ Design reference: `Documentation/design/map-first-mock.html`; plan and decisions
 - **Icons:** CSS-mask helper `_icon()` / `.ui-icon-*`. Do not name a class `.icon` (collides with Plotly's modebar `svg.icon`).
 - **Map legend:** drawn in the rail by a clientside callback from the figure's traces; the Plotly legend is off.
   Map shows 5 flow-vs-normal classes (see `DISPLAY_BEHAVIOR_SPEC.md` §2).
+- **Flood mode:** "Color gauges by: Flood status" shows NOAA's own flood category (`DISPLAY_BEHAVIOR_SPEC.md` §2; plan
+  `docs/superpowers/plans/2027-01-01-flood-map-mode.md`). `data/nwps_client.py` (one public request, 15 min, background thread) →
+  `data_manager.get_flood_status()` → `utils/flood_status.py` (pure) → `map_component`. Missing or old data must never become
+  "No flooding". `config/nwps_gauges.json` ties USGS ids to NOAA gauges; rebuild it with `scripts/build_nwps_gauge_map.py`
+  (under a minute with a details cache) when stations are added. It accepts a pair only within 2 km.
 - **Hover card:** deliberately a light card in both themes (the pre-rendered hover PNGs use the light plot theme). Do not add a
   callback that writes `#map-hover-panel`'s `style` (see `hover_zoom.js`).
 - **Callback ids are stable:** the redesign moved components without renaming them. `tests/test_layout_ids.py` guards the

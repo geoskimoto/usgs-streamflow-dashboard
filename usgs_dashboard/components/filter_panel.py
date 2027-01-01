@@ -7,7 +7,7 @@ Provides clean, reliable filtering based on available data fields.
 import dash_bootstrap_components as dbc
 from dash import html, dcc
 
-from ..utils.config import ENSEMBLE_MODEL_NAME
+from ..utils.config import ENSEMBLE_MODEL_NAME, TARGET_STATES
 
 
 class SimplifiedFilterPanel:
@@ -243,7 +243,7 @@ class SimplifiedFilterPanel:
             dbc.Checklist(
                 id="state-filter",
                 options=[],  # Populated dynamically
-                value=["OR", "WA", "ID", "MT", "NV", "BC"],
+                value=list(TARGET_STATES),
                 className="rail-checklist",
             ),
         )

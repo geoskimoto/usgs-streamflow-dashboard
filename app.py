@@ -29,8 +29,9 @@ from usgs_dashboard.components.map_component import get_map_component
 from usgs_dashboard.components.viz_manager import get_visualization_manager
 from usgs_dashboard.components.filter_panel import SimplifiedFilterPanel
 from usgs_dashboard.utils.station_url import station_path, parse_station_site_id, is_station_page
+from usgs_dashboard.utils.flood_status import display_class, is_flooding, status_note
 from usgs_dashboard.utils.config import (
-    APP_TITLE, APP_DESCRIPTION, GAUGE_COLORS,
+    APP_TITLE, FLOOD_DISCLAIMER, APP_DESCRIPTION, GAUGE_COLORS,
     TARGET_STATES, DEFAULT_ZOOM_LEVEL, SUBSET_CONFIG, ENSEMBLE_MODEL_NAME
 )
 
@@ -45,6 +46,9 @@ from usgs_dashboard.utils import plot_theme
 
 # Start percentile background refresh thread (fetches from StreamflowOps every 30 min)
 data_manager.start_percentile_background_refresh(interval_seconds=1800)
+
+# NOAA flood categories for the map's flood mode (one request every 15 min)
+data_manager.start_flood_background_refresh(interval_seconds=900)
 
 # Pre-warm station cache in background so first user request hits cache, not cold API
 def _prefetch_stations():
@@ -430,6 +434,39 @@ def create_sidebar():
     ])  # Removed fixed width - now controlled by parent column
 
 
+def _segmented(component_id, options, value):
+    """Two-way switch in the filter rail's style."""
+    return dbc.RadioItems(
+        id=component_id,
+        options=[{"label": label, "value": key} for key, label in options],
+        value=value,
+        className="btn-group rail-segmented",
+        inputClassName="btn-check",
+        labelClassName="btn btn-outline-secondary btn-sm",
+        labelCheckedClassName="active",
+    )
+
+
+def _map_color_controls():
+    """Switch between flow-vs-normal and NOAA flood colors, with the flood-only options."""
+    return [
+        html.Label("Color gauges by", className="rail-label"),
+        _segmented("map-color-mode", [("percentile", "Flow vs normal"), ("flood", "Flood status")],
+                   "percentile"),
+        html.Div(id="flood-controls", className="flood-controls", style={"display": "none"}, children=[
+            _segmented("flood-view", [("forecast", "Forecast peak"), ("now", "Now")], "forecast"),
+            dbc.Checklist(
+                id="flood-hide-no-level",
+                options=[{"label": "Hide gauges with no flood level", "value": "hide"}],
+                value=[],
+                className="flood-hide",
+            ),
+            html.P(id="flood-status-note", className="flood-note", role="status"),
+            html.P(FLOOD_DISCLAIMER, className="flood-note"),
+        ]),
+    ]
+
+
 def create_public_sidebar():
     """Create the public sidebar (filter rail) without admin controls.
 
@@ -437,6 +474,7 @@ def create_public_sidebar():
     """
     legend = html.Section([
         html.H3("Map legend", className="rail-heading"),
+        *_map_color_controls(),
         html.Div(id="map-legend", className="legend-list"),
     ], className="rail-section")
     return [
@@ -563,6 +601,9 @@ def create_main_content():
                     dbc.Badge(id="gauge-count-badge", color="info"),
                     className="map-chip",
                 ),
+                html.Div("Flood colors are more than 3 hours old. Reload the page to update them.",
+                         id="flood-expired-banner", className="flood-expired-banner",
+                         role="alert", style={"display": "none"}),
                 dcc.Loading(
                     id="loading-map",
                     type="default",
@@ -728,6 +769,7 @@ app.layout = html.Div([
     dcc.Store(id='streamflow-data-store'),
     dcc.Store(id='site-limit-store', data=300),
     dcc.Store(id='percentile-bands-store', data={}),
+    dcc.Store(id='flood-status-store', data=None),
     dcc.Store(id='percentile-date-range-store', data={}),
     dcc.Store(id='forecast-date-range-store', storage_type='memory'),
     dcc.Store(id='forecast-run-date-store', storage_type='memory'),
@@ -967,6 +1009,60 @@ def refresh_percentile_bands(n_intervals, startup_n_intervals, selected_date, cu
         if new_bands == (current_bands or {}):
             return no_update, None
         return new_bands, None
+
+
+@app.callback(
+    Output('flood-status-store', 'data'),
+    Input('percentile-refresh-interval', 'n_intervals'),
+    Input('percentile-startup-interval', 'n_intervals'),
+    Input('map-color-mode', 'value'),
+    State('flood-status-store', 'data'),
+)
+def refresh_flood_status_store(n_intervals, startup_intervals, color_mode, current):
+    """Pick up new flood data, in flood mode only so that the percentile map isn't redrawn for it."""
+    if color_mode != 'flood':
+        return no_update
+    status = data_manager.get_flood_status()
+    return no_update if status == current else status
+
+
+@app.callback(
+    [Output('flood-controls', 'style'),
+     Output('percentile-date-picker', 'disabled'),
+     Output('prev-date-btn', 'disabled'),
+     Output('next-date-btn', 'disabled')],
+    Input('map-color-mode', 'value'),
+)
+def toggle_flood_controls(color_mode):
+    """Flood status is always current, so the flow-date controls don't apply to it."""
+    flood = color_mode == 'flood'
+    return {} if flood else {'display': 'none'}, flood, flood, flood
+
+
+# Ages the flood colors in the browser too: if the server can't be reached, nothing else would.
+# The 3 hours match flood_status.EXPIRED_AFTER.
+app.clientside_callback(
+    """
+    function(n, status, colorMode) {
+        var age = status && status.fetched_at ? Date.now() - Date.parse(status.fetched_at) : 0;
+        var expired = colorMode === 'flood' && age > 3 * 60 * 60 * 1000;
+        document.body.classList.toggle('flood-expired', expired);
+        return expired ? {} : {display: 'none'};
+    }
+    """,
+    Output('flood-expired-banner', 'style'),
+    Input('percentile-refresh-interval', 'n_intervals'),
+    Input('flood-status-store', 'data'),
+    Input('map-color-mode', 'value'),
+)
+
+
+@app.callback(
+    Output('flood-status-note', 'children'),
+    Input('flood-status-store', 'data'),
+)
+def update_flood_status_note(status):
+    return status_note(status)
 
 
 @app.callback(
@@ -1270,11 +1366,16 @@ def apply_product_a_filter(gauges, product_a_site_ids):
      Input('percentile-bands-store', 'data'),
      Input('dark-mode-store', 'data')],
     [State('selected-gauge-store', 'data'),
-     State('url', 'pathname')]
+     State('url', 'pathname')],
+    [Input('map-color-mode', 'value'),
+     Input('flood-view', 'value'),
+     Input('flood-hide-no-level', 'value'),
+     Input('flood-status-store', 'data')],
 )
 def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin_boundaries, search_text, states,
                                      drainage_range, basins, hucs, show_realtime_only, station_status, show_forecast_only,
-                                     show_resid_cast_only, show_product_a_only, percentile_bands, dark_mode, selected_gauge, pathname=None):
+                                     show_resid_cast_only, show_product_a_only, percentile_bands, dark_mode, selected_gauge, pathname=None,
+                                     color_mode='percentile', flood_view='forecast', flood_hide=None, flood_status=None):
     """Update the gauge map based on simplified filters."""
     if is_station_page(pathname):
         # Station page hides the map; skip the rebuild. (The URL is known by the time gauges load.)
@@ -1295,7 +1396,8 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
     if ctx.triggered:
         trigger_id = ctx.triggered[0]['prop_id'].split('.')[0]
         # Don't auto-fit for map style, height changes, or when map is just being built from store
-        if trigger_id in ['map-style-dropdown', 'map-height-dropdown', 'gauges-store', 'percentile-bands-store', 'dark-mode-store']:
+        if trigger_id in ['map-style-dropdown', 'map-height-dropdown', 'gauges-store', 'percentile-bands-store', 'dark-mode-store',
+                          'map-color-mode', 'flood-view', 'flood-hide-no-level', 'flood-status-store']:
             auto_fit = False
     
     # Convert data to DataFrame
@@ -1322,10 +1424,13 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
     
     # Station status filter (Active / Inactive)
     if station_status and station_status != 'all' and 'station_status' in filtered_gauges.columns:
-        if station_status == 'active':
-            filtered_gauges = filtered_gauges[filtered_gauges['station_status'] == 'Active']
-        elif station_status == 'inactive':
-            filtered_gauges = filtered_gauges[filtered_gauges['station_status'] == 'Inactive']
+        wanted = {'active': 'Active', 'inactive': 'Inactive'}.get(station_status)
+        if wanted:
+            keep = filtered_gauges['station_status'] == wanted
+            if color_mode == 'flood':
+                # Some gauges NOAA reports on have no recent data here. Flooding ones always show.
+                keep |= filtered_gauges['site_id'].map(lambda s: is_flooding(flood_status, s)).astype(bool)
+            filtered_gauges = filtered_gauges[keep]
     
     # Drainage area filter - only apply if not at default range [0, 90000]
     if drainage_range and len(drainage_range) == 2:
@@ -1396,6 +1501,13 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
         except Exception as e:
             logger.warning(f"Error filtering by Product A stations: {e}")
 
+    # Flood mode option: drop gauges that have no flood level ("no current data" gauges stay)
+    if color_mode == 'flood' and flood_hide and len(filtered_gauges) > 0:
+        keep = filtered_gauges['site_id'].map(
+            lambda s: display_class(flood_status, s, flood_view)[0] != 'no_level'
+            or is_flooding(flood_status, s))
+        filtered_gauges = filtered_gauges[keep]
+
     # Create map figure
     if len(filtered_gauges) > 0:
         fig = map_component.create_gauge_map(
@@ -1404,7 +1516,10 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
             map_style=map_style,
             height=None if map_height == 'fit' else map_height,   # None = autosize to the container
             auto_fit_bounds=auto_fit,
-            percentile_bands=percentile_bands or {}
+            percentile_bands=percentile_bands or {},
+            color_mode=color_mode,
+            flood_status=flood_status,
+            flood_view=flood_view,
         )
         
         # Apply dark mode tooltip styling (basemap is unchanged)
@@ -1681,7 +1796,7 @@ app.clientside_callback(
 # Triggered only when the user clicks a station; does not cause a full map rebuild.
 app.clientside_callback(
     """
-    function(selectedGauge, gaugesData, figure) {
+    function(selectedGauge, gaugesData, figure, colorMode) {
         if (!figure) return window.dash_clientside.no_update;
 
         // Remove any existing selection highlight traces
@@ -1703,7 +1818,26 @@ app.clientside_callback(
         }
         if (!gauge) return Object.assign({}, figure, {data: filteredData});
 
-        var name = gauge.station_name || gauge.site_id;
+        // Flood mode: ring the gauge and repeat its own color on top (same as the server's
+        // _add_flood_selection_ring). The orange dot below would read as minor flooding.
+        if (colorMode === 'flood') {
+            var own = filteredData.find(function(t) {
+                return t.marker && (t.customdata || []).some(function(row) {
+                    return String(row[0]) === String(selectedGauge);
+                });
+            });
+            if (!own) return Object.assign({}, figure, {data: filteredData});
+            var size = own.marker.size;
+            var rings = [[size + 14, '#0B1F33'], [size + 7, '#FFFFFF'], [size, own.marker.color]];
+            return Object.assign({}, figure, {data: filteredData.concat(rings.map(function(r) {
+                return {
+                    type: 'scattermap', mode: 'markers',
+                    lat: [gauge.latitude], lon: [gauge.longitude],
+                    marker: {size: r[0], color: r[1]},
+                    showlegend: false, hoverinfo: 'skip', name: 'Selected Gauge'
+                };
+            }))});
+        }
 
         return Object.assign({}, figure, {
             data: filteredData.concat([
@@ -1734,7 +1868,8 @@ app.clientside_callback(
     Output('gauge-map', 'figure', allow_duplicate=True),
     Input('selected-gauge-store', 'data'),
     [State('gauges-store', 'data'),
-     State('gauge-map', 'figure')],
+     State('gauge-map', 'figure'),
+     State('map-color-mode', 'value')],
     prevent_initial_call=True,
 )
 
@@ -2395,9 +2530,15 @@ def update_realtime_filter_info(gauges_data):
         return "Real-time data status unavailable"
 
 
-from usgs_dashboard.components.map_component import PERCENTILE_GROUP_CONFIG as _PG_CONFIG
+from usgs_dashboard.components.map_component import (
+    FLOOD_CLASS_CONFIG, PERCENTILE_GROUP_CONFIG as _PG_CONFIG, flood_class_label,
+)
 # Map condition label → exact hex color used for map markers (single source of truth)
 _CONDITION_COLORS = {cfg[1]: cfg[2] for cfg in _PG_CONFIG}
+_CONDITION_COLORS.update({
+    flood_class_label(cls, view): cfg['color']
+    for cls, cfg in FLOOD_CLASS_CONFIG.items() for view in ('forecast', 'now')
+})
 
 def _condition_color(label: str) -> str:
     return _CONDITION_COLORS.get(label, '#aaaaaa')
@@ -2430,6 +2571,8 @@ def update_map_tooltip_store(hover_data):
     name       = customdata[8] or site_id
     condition  = customdata[9] or 'Unknown'
     cond_color = _condition_color(condition)
+    # Flood mode adds which view the condition is for, and the other view's condition.
+    cond_key, cond_other = customdata[10:12] if len(customdata) > 11 else ("Condition", None)
 
     has_png = _png_mgr.exists(site_id)
     if has_png:
@@ -2455,10 +2598,11 @@ def update_map_tooltip_store(hover_data):
             html.Span(years, className="hover-val"),
         ]),
         html.Div([
-            html.Span("Condition ", className="hover-key"),
+            html.Span(f"{cond_key} ", className="hover-key"),
             html.Span(className="hover-dot", style={'backgroundColor': cond_color}),
             html.Span(condition, className="hover-val hover-strong"),
         ]),
+        html.Div(cond_other, className="hover-key") if cond_other else None,
         html.Div(f"{lat:.4f}°N, {lon:.4f}°W", className="hover-coord"),
     ])
 
@@ -2509,12 +2653,14 @@ app.clientside_callback(
             var isLine = t.mode === 'lines';
             var c = isLine ? (t.line && t.line.color) : (t.marker && t.marker.color);
             items.push({
-                idx: [i], line: isLine, name: t.name,
+                idx: [i], line: isLine, name: t.name, rank: t.legendrank || 1000,
+                hollow: g === 'no_data',
                 color: (typeof c === 'string') ? c : '#888888',
                 off: t.visible === 'legendonly' || t.visible === false
             });
             if (g) { groups[g] = items.length - 1; }
         });
+        items.sort(function(a, b) { return a.rank - b.rank; });
         return items.map(function(it) {
             var m = /^(.*?)\\s*\\((\\d[\\d,]*)\\)$/.exec(it.name);
             var label = m ? m[1] : it.name, count = m ? m[2] : '';
@@ -2526,7 +2672,7 @@ app.clientside_callback(
                 children: [
                     {namespace: 'dash_html_components', type: 'Span', props: {
                         className: it.line ? 'legend-swatch legend-swatch-line' : 'legend-swatch',
-                        style: {backgroundColor: it.color}}},
+                        style: it.hollow ? {border: '3px solid ' + it.color} : {backgroundColor: it.color}}},
                     {namespace: 'dash_html_components', type: 'Span', props: {className: 'legend-label', children: label}},
                     {namespace: 'dash_html_components', type: 'Span', props: {className: 'legend-count', children: count}}
                 ]}};

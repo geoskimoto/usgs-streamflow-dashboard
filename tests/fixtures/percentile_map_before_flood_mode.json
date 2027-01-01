@@ -1,0 +1,2194 @@
+{
+ "about": "create_gauge_map output recorded from commit 694af53, before flood mode (requirement P1)",
+ "gauges": [
+  {
+   "site_id": "12000000",
+   "station_name": "Gauge 0",
+   "state": "OR",
+   "latitude": 45.0,
+   "longitude": -123.0,
+   "station_status": "Active",
+   "drainage_area": 50.0,
+   "years_of_record": 10,
+   "nwrfc_id": "NW001"
+  },
+  {
+   "site_id": "12000001",
+   "station_name": "Gauge 1",
+   "state": "WA",
+   "latitude": 45.2,
+   "longitude": -122.75,
+   "station_status": "Active",
+   "drainage_area": 150.0,
+   "years_of_record": 11,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000002",
+   "station_name": "Gauge 2",
+   "state": "OR",
+   "latitude": 45.4,
+   "longitude": -122.5,
+   "station_status": "Active",
+   "drainage_area": 250.0,
+   "years_of_record": 12,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000003",
+   "station_name": "Gauge 3",
+   "state": "WA",
+   "latitude": 45.6,
+   "longitude": -122.25,
+   "station_status": "Active",
+   "drainage_area": 350.0,
+   "years_of_record": 13,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000004",
+   "station_name": "Gauge 4",
+   "state": "OR",
+   "latitude": 45.8,
+   "longitude": -122.0,
+   "station_status": "Active",
+   "drainage_area": 450.0,
+   "years_of_record": 14,
+   "nwrfc_id": "NW041"
+  },
+  {
+   "site_id": "12000005",
+   "station_name": "Gauge 5",
+   "state": "WA",
+   "latitude": 46.0,
+   "longitude": -121.75,
+   "station_status": "Active",
+   "drainage_area": 550.0,
+   "years_of_record": 15,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000006",
+   "station_name": "Gauge 6",
+   "state": "OR",
+   "latitude": 46.2,
+   "longitude": -121.5,
+   "station_status": "Active",
+   "drainage_area": 650.0,
+   "years_of_record": 16,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000007",
+   "station_name": "Gauge 7",
+   "state": "WA",
+   "latitude": 46.4,
+   "longitude": -121.25,
+   "station_status": "Active",
+   "drainage_area": 750.0,
+   "years_of_record": 17,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000008",
+   "station_name": "Gauge 8",
+   "state": "OR",
+   "latitude": 46.6,
+   "longitude": -121.0,
+   "station_status": "Active",
+   "drainage_area": 850.0,
+   "years_of_record": 18,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000009",
+   "station_name": "Gauge 9",
+   "state": "WA",
+   "latitude": 46.8,
+   "longitude": -120.75,
+   "station_status": "Active",
+   "drainage_area": 950.0,
+   "years_of_record": 19,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000010",
+   "station_name": "Gauge 10",
+   "state": "OR",
+   "latitude": 47.0,
+   "longitude": -120.5,
+   "station_status": "Active",
+   "drainage_area": 1050.0,
+   "years_of_record": 20,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000011",
+   "station_name": "Gauge 11",
+   "state": "WA",
+   "latitude": 47.2,
+   "longitude": -120.25,
+   "station_status": "Inactive",
+   "drainage_area": 1150.0,
+   "years_of_record": 21,
+   "nwrfc_id": "NW111"
+  },
+  {
+   "site_id": "12000012",
+   "station_name": "Gauge 12",
+   "state": "OR",
+   "latitude": 47.4,
+   "longitude": -120.0,
+   "station_status": "Active",
+   "drainage_area": 1250.0,
+   "years_of_record": 22,
+   "nwrfc_id": null
+  },
+  {
+   "site_id": "12000013",
+   "station_name": "Gauge 13",
+   "state": "WA",
+   "latitude": 47.6,
+   "longitude": -119.75,
+   "station_status": "Unknown",
+   "drainage_area": 1350.0,
+   "years_of_record": 23,
+   "nwrfc_id": null
+  }
+ ],
+ "cases": {
+  "bands_selected": {
+   "kwargs": {
+    "percentile_bands": {
+     "12000000": "p0_4",
+     "12000001": "p5_10",
+     "12000002": "p11_25",
+     "12000003": "p26_50",
+     "12000004": "p51_75",
+     "12000005": "p76_85",
+     "12000006": "p86_90",
+     "12000007": "p91_95",
+     "12000008": "p96_98",
+     "12000009": "p99_100"
+    },
+    "selected_gauge": "12000004"
+   },
+   "data": [
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000001",
+       "WA",
+       "150.0 sq mi",
+       "11 years",
+       "Active",
+       45.2,
+       -122.75,
+       11.153846153846153,
+       "Gauge 1",
+       "Much below normal (< 10th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.2
+     ],
+     "lon": [
+      -123.0,
+      -122.75
+     ],
+     "marker": {
+      "color": "#D55E00",
+      "opacity": 0.92,
+      "size": [
+       12.0,
+       13.384615384615383
+      ]
+     },
+     "mode": "markers",
+     "name": "Much below normal (< 10th) (2)",
+     "text": [
+      "Gauge 0",
+      "Gauge 1"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000002",
+       "OR",
+       "250.0 sq mi",
+       "12 years",
+       "Active",
+       45.4,
+       -122.5,
+       12.307692307692307,
+       "Gauge 2",
+       "Below normal (10th\u201325th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.4
+     ],
+     "lon": [
+      -122.5
+     ],
+     "marker": {
+      "color": "#E69F00",
+      "opacity": 0.9,
+      "size": [
+       13.538461538461538
+      ]
+     },
+     "mode": "markers",
+     "name": "Below normal (10th\u201325th) (1)",
+     "text": [
+      "Gauge 2"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000003",
+       "WA",
+       "350.0 sq mi",
+       "13 years",
+       "Active",
+       45.6,
+       -122.25,
+       13.461538461538462,
+       "Gauge 3",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Normal (25th\u201375th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.6,
+      45.8
+     ],
+     "lon": [
+      -122.25,
+      -122.0
+     ],
+     "marker": {
+      "color": "#4C9A7B",
+      "opacity": 0.88,
+      "size": [
+       13.461538461538462,
+       14.615384615384615
+      ]
+     },
+     "mode": "markers",
+     "name": "Normal (25th\u201375th) (2)",
+     "text": [
+      "Gauge 3",
+      "Gauge 4"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000005",
+       "WA",
+       "550.0 sq mi",
+       "15 years",
+       "Active",
+       46.0,
+       -121.75,
+       15.76923076923077,
+       "Gauge 5",
+       "Above normal (75th\u201390th)"
+      ],
+      [
+       "12000006",
+       "OR",
+       "650.0 sq mi",
+       "16 years",
+       "Active",
+       46.2,
+       -121.5,
+       16.923076923076923,
+       "Gauge 6",
+       "Above normal (75th\u201390th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      46.0,
+      46.2
+     ],
+     "lon": [
+      -121.75,
+      -121.5
+     ],
+     "marker": {
+      "color": "#56B4E9",
+      "opacity": 0.9,
+      "size": [
+       17.346153846153847,
+       18.615384615384617
+      ]
+     },
+     "mode": "markers",
+     "name": "Above normal (75th\u201390th) (2)",
+     "text": [
+      "Gauge 5",
+      "Gauge 6"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000007",
+       "WA",
+       "750.0 sq mi",
+       "17 years",
+       "Active",
+       46.4,
+       -121.25,
+       18.076923076923077,
+       "Gauge 7",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000008",
+       "OR",
+       "850.0 sq mi",
+       "18 years",
+       "Active",
+       46.6,
+       -121.0,
+       19.23076923076923,
+       "Gauge 8",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000009",
+       "WA",
+       "950.0 sq mi",
+       "19 years",
+       "Active",
+       46.8,
+       -120.75,
+       20.384615384615387,
+       "Gauge 9",
+       "Much above normal (> 90th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      46.4,
+      46.6,
+      46.8
+     ],
+     "lon": [
+      -121.25,
+      -121.0,
+      -120.75
+     ],
+     "marker": {
+      "color": "#0A4F9C",
+      "opacity": 0.93,
+      "size": [
+       22.596153846153847,
+       24.038461538461537,
+       25.480769230769234
+      ]
+     },
+     "mode": "markers",
+     "name": "Much above normal (> 90th) (3)",
+     "text": [
+      "Gauge 7",
+      "Gauge 8",
+      "Gauge 9"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000010",
+       "OR",
+       "1,050.0 sq mi",
+       "20 years",
+       "Active",
+       47.0,
+       -120.5,
+       21.53846153846154,
+       "Gauge 10",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000012",
+       "OR",
+       "1,250.0 sq mi",
+       "22 years",
+       "Active",
+       47.4,
+       -120.0,
+       23.846153846153847,
+       "Gauge 12",
+       "Active \u2014 No Percentile"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.0,
+      47.4
+     ],
+     "lon": [
+      -120.5,
+      -120.0
+     ],
+     "marker": {
+      "color": "#32CD32",
+      "opacity": 0.7,
+      "size": [
+       19.384615384615387,
+       21.461538461538463
+      ]
+     },
+     "mode": "markers",
+     "name": "Active \u2014 No Percentile (2)",
+     "text": [
+      "Gauge 10",
+      "Gauge 12"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000013",
+       "WA",
+       "1,350.0 sq mi",
+       "23 years",
+       "Unknown",
+       47.6,
+       -119.75,
+       25.0,
+       "Gauge 13",
+       "No Flow Data"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.6
+     ],
+     "lon": [
+      -119.75
+     ],
+     "marker": {
+      "color": "#808080",
+      "opacity": 0.6,
+      "size": [
+       22.5
+      ]
+     },
+     "mode": "markers",
+     "name": "No Flow Data (1)",
+     "text": [
+      "Gauge 13"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000011",
+       "WA",
+       "1,150.0 sq mi",
+       "21 years",
+       "Inactive",
+       47.2,
+       -120.25,
+       22.692307692307693,
+       "Gauge 11",
+       "Inactive"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.2
+     ],
+     "lon": [
+      -120.25
+     ],
+     "marker": {
+      "color": "#404040",
+      "opacity": 0.4,
+      "size": [
+       18.153846153846157
+      ]
+     },
+     "mode": "markers",
+     "name": "Inactive (1)",
+     "text": [
+      "Gauge 11"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000001",
+       "WA",
+       "150.0 sq mi",
+       "11 years",
+       "Active",
+       45.2,
+       -122.75,
+       11.153846153846153,
+       "Gauge 1",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000002",
+       "OR",
+       "250.0 sq mi",
+       "12 years",
+       "Active",
+       45.4,
+       -122.5,
+       12.307692307692307,
+       "Gauge 2",
+       "Below normal (10th\u201325th)"
+      ],
+      [
+       "12000003",
+       "WA",
+       "350.0 sq mi",
+       "13 years",
+       "Active",
+       45.6,
+       -122.25,
+       13.461538461538462,
+       "Gauge 3",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000005",
+       "WA",
+       "550.0 sq mi",
+       "15 years",
+       "Active",
+       46.0,
+       -121.75,
+       15.76923076923077,
+       "Gauge 5",
+       "Above normal (75th\u201390th)"
+      ],
+      [
+       "12000006",
+       "OR",
+       "650.0 sq mi",
+       "16 years",
+       "Active",
+       46.2,
+       -121.5,
+       16.923076923076923,
+       "Gauge 6",
+       "Above normal (75th\u201390th)"
+      ],
+      [
+       "12000007",
+       "WA",
+       "750.0 sq mi",
+       "17 years",
+       "Active",
+       46.4,
+       -121.25,
+       18.076923076923077,
+       "Gauge 7",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000008",
+       "OR",
+       "850.0 sq mi",
+       "18 years",
+       "Active",
+       46.6,
+       -121.0,
+       19.23076923076923,
+       "Gauge 8",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000009",
+       "WA",
+       "950.0 sq mi",
+       "19 years",
+       "Active",
+       46.8,
+       -120.75,
+       20.384615384615387,
+       "Gauge 9",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000010",
+       "OR",
+       "1,050.0 sq mi",
+       "20 years",
+       "Active",
+       47.0,
+       -120.5,
+       21.53846153846154,
+       "Gauge 10",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000012",
+       "OR",
+       "1,250.0 sq mi",
+       "22 years",
+       "Active",
+       47.4,
+       -120.0,
+       23.846153846153847,
+       "Gauge 12",
+       "Active \u2014 No Percentile"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.2,
+      45.4,
+      45.6,
+      45.8,
+      46.0,
+      46.2,
+      46.4,
+      46.6,
+      46.8,
+      47.0,
+      47.4
+     ],
+     "lon": [
+      -123.0,
+      -122.75,
+      -122.5,
+      -122.25,
+      -122.0,
+      -121.75,
+      -121.5,
+      -121.25,
+      -121.0,
+      -120.75,
+      -120.5,
+      -120.0
+     ],
+     "marker": {
+      "color": "rgba(255, 255, 255, 0.85)",
+      "size": [
+       5.0,
+       5.576923076923077,
+       6.153846153846153,
+       6.730769230769231,
+       7.3076923076923075,
+       7.884615384615385,
+       8.461538461538462,
+       9.038461538461538,
+       9.615384615384615,
+       10.192307692307693,
+       10.76923076923077,
+       11.923076923076923
+      ]
+     },
+     "mode": "markers",
+     "showlegend": false,
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000011",
+       "WA",
+       "1,150.0 sq mi",
+       "21 years",
+       "Inactive",
+       47.2,
+       -120.25,
+       22.692307692307693,
+       "Gauge 11",
+       "Inactive"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.8,
+      47.2
+     ],
+     "lon": [
+      -123.0,
+      -122.0,
+      -120.25
+     ],
+     "marker": {
+      "color": "rgba(255, 255, 255, 0.85)",
+      "size": [
+       5.0,
+       7.3076923076923075,
+       11.346153846153847
+      ]
+     },
+     "mode": "markers",
+     "name": "\u25c6 NWRFC Forecast (3)",
+     "showlegend": true,
+     "type": "scattermap"
+    },
+    {
+     "hoverinfo": "skip",
+     "lat": [
+      45.8
+     ],
+     "lon": [
+      -122.0
+     ],
+     "marker": {
+      "color": "rgba(255, 69, 0, 0.4)",
+      "size": 28
+     },
+     "mode": "markers",
+     "name": "Selection Outer Ring",
+     "showlegend": false,
+     "type": "scattermap"
+    },
+    {
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.8
+     ],
+     "lon": [
+      -122.0
+     ],
+     "marker": {
+      "color": "#FF4500",
+      "size": 16
+     },
+     "mode": "markers",
+     "name": "Selected Gauge",
+     "showlegend": false,
+     "type": "scattermap"
+    }
+   ],
+   "layout": {
+    "map": {
+     "center": {
+      "lat": 46.3,
+      "lon": -121.375
+     },
+     "style": "white-bg",
+     "layers": [
+      {
+       "below": "traces",
+       "source": [
+        "https://basemap.nationalmap.gov/arcgis/rest/services/USGSHydroCached/MapServer/tile/{z}/{y}/{x}"
+       ],
+       "sourceattribution": "United States Geological Survey",
+       "sourcetype": "raster"
+      }
+     ],
+     "zoom": 6,
+     "uirevision": "open-street-map"
+    },
+    "margin": {
+     "r": 0,
+     "t": 0,
+     "l": 0,
+     "b": 0
+    },
+    "font": {
+     "family": "Arial",
+     "size": 12
+    },
+    "uirevision": "open-street-map",
+    "height": 700,
+    "showlegend": false,
+    "hoverlabel": {
+     "font": {
+      "size": 12
+     },
+     "bgcolor": "white",
+     "bordercolor": "black"
+    }
+   }
+  },
+  "no_bands": {
+   "kwargs": {},
+   "data": [
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000001",
+       "WA",
+       "150.0 sq mi",
+       "11 years",
+       "Active",
+       45.2,
+       -122.75,
+       11.153846153846153,
+       "Gauge 1",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000002",
+       "OR",
+       "250.0 sq mi",
+       "12 years",
+       "Active",
+       45.4,
+       -122.5,
+       12.307692307692307,
+       "Gauge 2",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000003",
+       "WA",
+       "350.0 sq mi",
+       "13 years",
+       "Active",
+       45.6,
+       -122.25,
+       13.461538461538462,
+       "Gauge 3",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000005",
+       "WA",
+       "550.0 sq mi",
+       "15 years",
+       "Active",
+       46.0,
+       -121.75,
+       15.76923076923077,
+       "Gauge 5",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000006",
+       "OR",
+       "650.0 sq mi",
+       "16 years",
+       "Active",
+       46.2,
+       -121.5,
+       16.923076923076923,
+       "Gauge 6",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000007",
+       "WA",
+       "750.0 sq mi",
+       "17 years",
+       "Active",
+       46.4,
+       -121.25,
+       18.076923076923077,
+       "Gauge 7",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000008",
+       "OR",
+       "850.0 sq mi",
+       "18 years",
+       "Active",
+       46.6,
+       -121.0,
+       19.23076923076923,
+       "Gauge 8",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000009",
+       "WA",
+       "950.0 sq mi",
+       "19 years",
+       "Active",
+       46.8,
+       -120.75,
+       20.384615384615387,
+       "Gauge 9",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000010",
+       "OR",
+       "1,050.0 sq mi",
+       "20 years",
+       "Active",
+       47.0,
+       -120.5,
+       21.53846153846154,
+       "Gauge 10",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000012",
+       "OR",
+       "1,250.0 sq mi",
+       "22 years",
+       "Active",
+       47.4,
+       -120.0,
+       23.846153846153847,
+       "Gauge 12",
+       "Active \u2014 No Percentile"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.2,
+      45.4,
+      45.6,
+      45.8,
+      46.0,
+      46.2,
+      46.4,
+      46.6,
+      46.8,
+      47.0,
+      47.4
+     ],
+     "lon": [
+      -123.0,
+      -122.75,
+      -122.5,
+      -122.25,
+      -122.0,
+      -121.75,
+      -121.5,
+      -121.25,
+      -121.0,
+      -120.75,
+      -120.5,
+      -120.0
+     ],
+     "marker": {
+      "color": "#32CD32",
+      "opacity": 0.7,
+      "size": [
+       9.0,
+       10.038461538461538,
+       11.076923076923077,
+       12.115384615384615,
+       13.153846153846153,
+       14.192307692307693,
+       15.230769230769232,
+       16.26923076923077,
+       17.307692307692307,
+       18.34615384615385,
+       19.384615384615387,
+       21.461538461538463
+      ]
+     },
+     "mode": "markers",
+     "name": "Active \u2014 No Percentile (12)",
+     "text": [
+      "Gauge 0",
+      "Gauge 1",
+      "Gauge 2",
+      "Gauge 3",
+      "Gauge 4",
+      "Gauge 5",
+      "Gauge 6",
+      "Gauge 7",
+      "Gauge 8",
+      "Gauge 9",
+      "Gauge 10",
+      "Gauge 12"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000013",
+       "WA",
+       "1,350.0 sq mi",
+       "23 years",
+       "Unknown",
+       47.6,
+       -119.75,
+       25.0,
+       "Gauge 13",
+       "No Flow Data"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.6
+     ],
+     "lon": [
+      -119.75
+     ],
+     "marker": {
+      "color": "#808080",
+      "opacity": 0.6,
+      "size": [
+       22.5
+      ]
+     },
+     "mode": "markers",
+     "name": "No Flow Data (1)",
+     "text": [
+      "Gauge 13"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000011",
+       "WA",
+       "1,150.0 sq mi",
+       "21 years",
+       "Inactive",
+       47.2,
+       -120.25,
+       22.692307692307693,
+       "Gauge 11",
+       "Inactive"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.2
+     ],
+     "lon": [
+      -120.25
+     ],
+     "marker": {
+      "color": "#404040",
+      "opacity": 0.4,
+      "size": [
+       18.153846153846157
+      ]
+     },
+     "mode": "markers",
+     "name": "Inactive (1)",
+     "text": [
+      "Gauge 11"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000001",
+       "WA",
+       "150.0 sq mi",
+       "11 years",
+       "Active",
+       45.2,
+       -122.75,
+       11.153846153846153,
+       "Gauge 1",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000002",
+       "OR",
+       "250.0 sq mi",
+       "12 years",
+       "Active",
+       45.4,
+       -122.5,
+       12.307692307692307,
+       "Gauge 2",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000003",
+       "WA",
+       "350.0 sq mi",
+       "13 years",
+       "Active",
+       45.6,
+       -122.25,
+       13.461538461538462,
+       "Gauge 3",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000005",
+       "WA",
+       "550.0 sq mi",
+       "15 years",
+       "Active",
+       46.0,
+       -121.75,
+       15.76923076923077,
+       "Gauge 5",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000006",
+       "OR",
+       "650.0 sq mi",
+       "16 years",
+       "Active",
+       46.2,
+       -121.5,
+       16.923076923076923,
+       "Gauge 6",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000007",
+       "WA",
+       "750.0 sq mi",
+       "17 years",
+       "Active",
+       46.4,
+       -121.25,
+       18.076923076923077,
+       "Gauge 7",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000008",
+       "OR",
+       "850.0 sq mi",
+       "18 years",
+       "Active",
+       46.6,
+       -121.0,
+       19.23076923076923,
+       "Gauge 8",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000009",
+       "WA",
+       "950.0 sq mi",
+       "19 years",
+       "Active",
+       46.8,
+       -120.75,
+       20.384615384615387,
+       "Gauge 9",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000010",
+       "OR",
+       "1,050.0 sq mi",
+       "20 years",
+       "Active",
+       47.0,
+       -120.5,
+       21.53846153846154,
+       "Gauge 10",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000012",
+       "OR",
+       "1,250.0 sq mi",
+       "22 years",
+       "Active",
+       47.4,
+       -120.0,
+       23.846153846153847,
+       "Gauge 12",
+       "Active \u2014 No Percentile"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.2,
+      45.4,
+      45.6,
+      45.8,
+      46.0,
+      46.2,
+      46.4,
+      46.6,
+      46.8,
+      47.0,
+      47.4
+     ],
+     "lon": [
+      -123.0,
+      -122.75,
+      -122.5,
+      -122.25,
+      -122.0,
+      -121.75,
+      -121.5,
+      -121.25,
+      -121.0,
+      -120.75,
+      -120.5,
+      -120.0
+     ],
+     "marker": {
+      "color": "rgba(255, 255, 255, 0.85)",
+      "size": [
+       5.0,
+       5.576923076923077,
+       6.153846153846153,
+       6.730769230769231,
+       7.3076923076923075,
+       7.884615384615385,
+       8.461538461538462,
+       9.038461538461538,
+       9.615384615384615,
+       10.192307692307693,
+       10.76923076923077,
+       11.923076923076923
+      ]
+     },
+     "mode": "markers",
+     "showlegend": false,
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000011",
+       "WA",
+       "1,150.0 sq mi",
+       "21 years",
+       "Inactive",
+       47.2,
+       -120.25,
+       22.692307692307693,
+       "Gauge 11",
+       "Inactive"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.8,
+      47.2
+     ],
+     "lon": [
+      -123.0,
+      -122.0,
+      -120.25
+     ],
+     "marker": {
+      "color": "rgba(255, 255, 255, 0.85)",
+      "size": [
+       5.0,
+       7.3076923076923075,
+       11.346153846153847
+      ]
+     },
+     "mode": "markers",
+     "name": "\u25c6 NWRFC Forecast (3)",
+     "showlegend": true,
+     "type": "scattermap"
+    }
+   ],
+   "layout": {
+    "map": {
+     "center": {
+      "lat": 46.3,
+      "lon": -121.375
+     },
+     "style": "white-bg",
+     "layers": [
+      {
+       "below": "traces",
+       "source": [
+        "https://basemap.nationalmap.gov/arcgis/rest/services/USGSHydroCached/MapServer/tile/{z}/{y}/{x}"
+       ],
+       "sourceattribution": "United States Geological Survey",
+       "sourcetype": "raster"
+      }
+     ],
+     "zoom": 6,
+     "uirevision": "open-street-map"
+    },
+    "margin": {
+     "r": 0,
+     "t": 0,
+     "l": 0,
+     "b": 0
+    },
+    "font": {
+     "family": "Arial",
+     "size": 12
+    },
+    "uirevision": "open-street-map",
+    "height": 700,
+    "showlegend": false,
+    "hoverlabel": {
+     "font": {
+      "size": 12
+     },
+     "bgcolor": "white",
+     "bordercolor": "black"
+    }
+   }
+  },
+  "fixed_view_terrain": {
+   "kwargs": {
+    "percentile_bands": {
+     "12000000": "p0_4",
+     "12000001": "p5_10",
+     "12000002": "p11_25",
+     "12000003": "p26_50",
+     "12000004": "p51_75",
+     "12000005": "p76_85",
+     "12000006": "p86_90",
+     "12000007": "p91_95",
+     "12000008": "p96_98",
+     "12000009": "p99_100"
+    },
+    "auto_fit_bounds": false,
+    "map_style": "stamen-terrain",
+    "height": null
+   },
+   "data": [
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000001",
+       "WA",
+       "150.0 sq mi",
+       "11 years",
+       "Active",
+       45.2,
+       -122.75,
+       11.153846153846153,
+       "Gauge 1",
+       "Much below normal (< 10th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.2
+     ],
+     "lon": [
+      -123.0,
+      -122.75
+     ],
+     "marker": {
+      "color": "#D55E00",
+      "opacity": 0.92,
+      "size": [
+       12.0,
+       13.384615384615383
+      ]
+     },
+     "mode": "markers",
+     "name": "Much below normal (< 10th) (2)",
+     "text": [
+      "Gauge 0",
+      "Gauge 1"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000002",
+       "OR",
+       "250.0 sq mi",
+       "12 years",
+       "Active",
+       45.4,
+       -122.5,
+       12.307692307692307,
+       "Gauge 2",
+       "Below normal (10th\u201325th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.4
+     ],
+     "lon": [
+      -122.5
+     ],
+     "marker": {
+      "color": "#E69F00",
+      "opacity": 0.9,
+      "size": [
+       13.538461538461538
+      ]
+     },
+     "mode": "markers",
+     "name": "Below normal (10th\u201325th) (1)",
+     "text": [
+      "Gauge 2"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000003",
+       "WA",
+       "350.0 sq mi",
+       "13 years",
+       "Active",
+       45.6,
+       -122.25,
+       13.461538461538462,
+       "Gauge 3",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Normal (25th\u201375th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.6,
+      45.8
+     ],
+     "lon": [
+      -122.25,
+      -122.0
+     ],
+     "marker": {
+      "color": "#4C9A7B",
+      "opacity": 0.88,
+      "size": [
+       13.461538461538462,
+       14.615384615384615
+      ]
+     },
+     "mode": "markers",
+     "name": "Normal (25th\u201375th) (2)",
+     "text": [
+      "Gauge 3",
+      "Gauge 4"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000005",
+       "WA",
+       "550.0 sq mi",
+       "15 years",
+       "Active",
+       46.0,
+       -121.75,
+       15.76923076923077,
+       "Gauge 5",
+       "Above normal (75th\u201390th)"
+      ],
+      [
+       "12000006",
+       "OR",
+       "650.0 sq mi",
+       "16 years",
+       "Active",
+       46.2,
+       -121.5,
+       16.923076923076923,
+       "Gauge 6",
+       "Above normal (75th\u201390th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      46.0,
+      46.2
+     ],
+     "lon": [
+      -121.75,
+      -121.5
+     ],
+     "marker": {
+      "color": "#56B4E9",
+      "opacity": 0.9,
+      "size": [
+       17.346153846153847,
+       18.615384615384617
+      ]
+     },
+     "mode": "markers",
+     "name": "Above normal (75th\u201390th) (2)",
+     "text": [
+      "Gauge 5",
+      "Gauge 6"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000007",
+       "WA",
+       "750.0 sq mi",
+       "17 years",
+       "Active",
+       46.4,
+       -121.25,
+       18.076923076923077,
+       "Gauge 7",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000008",
+       "OR",
+       "850.0 sq mi",
+       "18 years",
+       "Active",
+       46.6,
+       -121.0,
+       19.23076923076923,
+       "Gauge 8",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000009",
+       "WA",
+       "950.0 sq mi",
+       "19 years",
+       "Active",
+       46.8,
+       -120.75,
+       20.384615384615387,
+       "Gauge 9",
+       "Much above normal (> 90th)"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      46.4,
+      46.6,
+      46.8
+     ],
+     "lon": [
+      -121.25,
+      -121.0,
+      -120.75
+     ],
+     "marker": {
+      "color": "#0A4F9C",
+      "opacity": 0.93,
+      "size": [
+       22.596153846153847,
+       24.038461538461537,
+       25.480769230769234
+      ]
+     },
+     "mode": "markers",
+     "name": "Much above normal (> 90th) (3)",
+     "text": [
+      "Gauge 7",
+      "Gauge 8",
+      "Gauge 9"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000010",
+       "OR",
+       "1,050.0 sq mi",
+       "20 years",
+       "Active",
+       47.0,
+       -120.5,
+       21.53846153846154,
+       "Gauge 10",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000012",
+       "OR",
+       "1,250.0 sq mi",
+       "22 years",
+       "Active",
+       47.4,
+       -120.0,
+       23.846153846153847,
+       "Gauge 12",
+       "Active \u2014 No Percentile"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.0,
+      47.4
+     ],
+     "lon": [
+      -120.5,
+      -120.0
+     ],
+     "marker": {
+      "color": "#32CD32",
+      "opacity": 0.7,
+      "size": [
+       19.384615384615387,
+       21.461538461538463
+      ]
+     },
+     "mode": "markers",
+     "name": "Active \u2014 No Percentile (2)",
+     "text": [
+      "Gauge 10",
+      "Gauge 12"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000013",
+       "WA",
+       "1,350.0 sq mi",
+       "23 years",
+       "Unknown",
+       47.6,
+       -119.75,
+       25.0,
+       "Gauge 13",
+       "No Flow Data"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.6
+     ],
+     "lon": [
+      -119.75
+     ],
+     "marker": {
+      "color": "#808080",
+      "opacity": 0.6,
+      "size": [
+       22.5
+      ]
+     },
+     "mode": "markers",
+     "name": "No Flow Data (1)",
+     "text": [
+      "Gauge 13"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000011",
+       "WA",
+       "1,150.0 sq mi",
+       "21 years",
+       "Inactive",
+       47.2,
+       -120.25,
+       22.692307692307693,
+       "Gauge 11",
+       "Inactive"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      47.2
+     ],
+     "lon": [
+      -120.25
+     ],
+     "marker": {
+      "color": "#404040",
+      "opacity": 0.4,
+      "size": [
+       18.153846153846157
+      ]
+     },
+     "mode": "markers",
+     "name": "Inactive (1)",
+     "text": [
+      "Gauge 11"
+     ],
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000001",
+       "WA",
+       "150.0 sq mi",
+       "11 years",
+       "Active",
+       45.2,
+       -122.75,
+       11.153846153846153,
+       "Gauge 1",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000002",
+       "OR",
+       "250.0 sq mi",
+       "12 years",
+       "Active",
+       45.4,
+       -122.5,
+       12.307692307692307,
+       "Gauge 2",
+       "Below normal (10th\u201325th)"
+      ],
+      [
+       "12000003",
+       "WA",
+       "350.0 sq mi",
+       "13 years",
+       "Active",
+       45.6,
+       -122.25,
+       13.461538461538462,
+       "Gauge 3",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000005",
+       "WA",
+       "550.0 sq mi",
+       "15 years",
+       "Active",
+       46.0,
+       -121.75,
+       15.76923076923077,
+       "Gauge 5",
+       "Above normal (75th\u201390th)"
+      ],
+      [
+       "12000006",
+       "OR",
+       "650.0 sq mi",
+       "16 years",
+       "Active",
+       46.2,
+       -121.5,
+       16.923076923076923,
+       "Gauge 6",
+       "Above normal (75th\u201390th)"
+      ],
+      [
+       "12000007",
+       "WA",
+       "750.0 sq mi",
+       "17 years",
+       "Active",
+       46.4,
+       -121.25,
+       18.076923076923077,
+       "Gauge 7",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000008",
+       "OR",
+       "850.0 sq mi",
+       "18 years",
+       "Active",
+       46.6,
+       -121.0,
+       19.23076923076923,
+       "Gauge 8",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000009",
+       "WA",
+       "950.0 sq mi",
+       "19 years",
+       "Active",
+       46.8,
+       -120.75,
+       20.384615384615387,
+       "Gauge 9",
+       "Much above normal (> 90th)"
+      ],
+      [
+       "12000010",
+       "OR",
+       "1,050.0 sq mi",
+       "20 years",
+       "Active",
+       47.0,
+       -120.5,
+       21.53846153846154,
+       "Gauge 10",
+       "Active \u2014 No Percentile"
+      ],
+      [
+       "12000012",
+       "OR",
+       "1,250.0 sq mi",
+       "22 years",
+       "Active",
+       47.4,
+       -120.0,
+       23.846153846153847,
+       "Gauge 12",
+       "Active \u2014 No Percentile"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.2,
+      45.4,
+      45.6,
+      45.8,
+      46.0,
+      46.2,
+      46.4,
+      46.6,
+      46.8,
+      47.0,
+      47.4
+     ],
+     "lon": [
+      -123.0,
+      -122.75,
+      -122.5,
+      -122.25,
+      -122.0,
+      -121.75,
+      -121.5,
+      -121.25,
+      -121.0,
+      -120.75,
+      -120.5,
+      -120.0
+     ],
+     "marker": {
+      "color": "rgba(255, 255, 255, 0.85)",
+      "size": [
+       5.0,
+       5.576923076923077,
+       6.153846153846153,
+       6.730769230769231,
+       7.3076923076923075,
+       7.884615384615385,
+       8.461538461538462,
+       9.038461538461538,
+       9.615384615384615,
+       10.192307692307693,
+       10.76923076923077,
+       11.923076923076923
+      ]
+     },
+     "mode": "markers",
+     "showlegend": false,
+     "type": "scattermap"
+    },
+    {
+     "customdata": [
+      [
+       "12000000",
+       "OR",
+       "50.0 sq mi",
+       "10 years",
+       "Active",
+       45.0,
+       -123.0,
+       10.0,
+       "Gauge 0",
+       "Much below normal (< 10th)"
+      ],
+      [
+       "12000004",
+       "OR",
+       "450.0 sq mi",
+       "14 years",
+       "Active",
+       45.8,
+       -122.0,
+       14.615384615384615,
+       "Gauge 4",
+       "Normal (25th\u201375th)"
+      ],
+      [
+       "12000011",
+       "WA",
+       "1,150.0 sq mi",
+       "21 years",
+       "Inactive",
+       47.2,
+       -120.25,
+       22.692307692307693,
+       "Gauge 11",
+       "Inactive"
+      ]
+     ],
+     "hovertemplate": "<extra></extra>",
+     "lat": [
+      45.0,
+      45.8,
+      47.2
+     ],
+     "lon": [
+      -123.0,
+      -122.0,
+      -120.25
+     ],
+     "marker": {
+      "color": "rgba(255, 255, 255, 0.85)",
+      "size": [
+       5.0,
+       7.3076923076923075,
+       11.346153846153847
+      ]
+     },
+     "mode": "markers",
+     "name": "\u25c6 NWRFC Forecast (3)",
+     "showlegend": true,
+     "type": "scattermap"
+    }
+   ],
+   "layout": {
+    "map": {
+     "center": {
+      "lat": 46.5,
+      "lon": -118.0
+     },
+     "style": "white-bg",
+     "layers": [
+      {
+       "below": "traces",
+       "source": [
+        "https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png"
+       ],
+       "sourceattribution": "\u00a9 <a href=\"https://www.openstreetmap.org/copyright\">OpenStreetMap</a> contributors \u00a9 <a href=\"https://carto.com/attributions\">CARTO</a>",
+       "sourcetype": "raster"
+      }
+     ],
+     "zoom": 5,
+     "uirevision": "stamen-terrain"
+    },
+    "margin": {
+     "r": 0,
+     "t": 0,
+     "l": 0,
+     "b": 0
+    },
+    "font": {
+     "family": "Arial",
+     "size": 12
+    },
+    "uirevision": "stamen-terrain",
+    "showlegend": false,
+    "hoverlabel": {
+     "font": {
+      "size": 12
+     },
+     "bgcolor": "white",
+     "bordercolor": "black"
+    }
+   }
+  }
+ }
+}

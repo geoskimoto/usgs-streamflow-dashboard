@@ -64,6 +64,33 @@ The legend is rendered in the filter rail (`#map-legend`, built from the figure'
 3. Diamond NWRFC overlay on stations with active forecast products
 4. Orange highlight ring + inner circle for the currently selected station
 
+### Flood Status Coloring (optional mode)
+
+"Color gauges by" in the filter rail switches the map from flow vs normal (the default) to the National
+Weather Service flood category. The category is always NOAA's own, never computed here and never taken
+from ResidCast or ECMWF-Mamba. Classes: `utils/flood_status.py`; colors: `FLOOD_CLASS_CONFIG`.
+
+| Class (legend label) | NOAA category | Color | Size |
+|---|---|---|---|
+| Major flooding | `major` | `#5C0A3A` | 24 |
+| Moderate flooding | `moderate` | `#C4161C` | 20 |
+| Minor flooding | `minor` | `#E8731A` | 17 |
+| Near flood stage | `action` | `#F2C230` | 14 |
+| No flooding | `no_flooding`, `low_threshold` | `#7FA8C4` | 11 |
+| No current data | `obs_not_current`, `fcst_not_current`, `out_of_service`, missing, unknown | `#6B7075` hollow ring | 10 |
+| No flood level known | `not_defined`, or not matched to a NOAA gauge | `#8A8F94` faint dot | 6 |
+
+- **Missing data must never look like "No flooding".** Any failure, gap or unknown value is gray.
+- Size means severity here, not drainage area. There are no white inner dots and no NWRFC overlay, because a white center means "no current data".
+- Two views: **Forecast peak** (default) and **Now**. The hover card always gives both.
+- A gauge flooding now but without a forecast shows its current class in the forecast view, labelled "Now".
+- "Hide gauges with no flood level" removes only that class, and never a flooding gauge.
+- **Gauges flooding now or forecast to flood pass the Station Status filter.** DataOps marks every California gauge Inactive (no recent data), which hid two forecast major floods. All other filters still apply.
+- The selected gauge is ringed and keeps its flood color; the orange highlight is for percentile mode only.
+- NOAA is read every 15 minutes. Over 1 hour old, the note says so; over 3 hours, colors turn off. The browser checks this too, in case it can't reach the server.
+- The flow-date controls are disabled in this mode.
+- The counts in the note cover every gauge, including those hidden by filters.
+
 ---
 
 ## 3. Filter Behavior
@@ -76,7 +103,7 @@ Filters are **cumulative (AND logic)**. Each active filter narrows the set; no f
 |---|---|---|---|
 | **Search** | `station_number`, `name`, NWRFC ID | (empty) | Case-insensitive substring match across all three fields |
 | **Station Status** | `station_status` | `all` | `all` = no filter; `active` = Active only; `inactive` = Inactive only |
-| **State / Province** | `state` | OR, WA, ID, MT, NV, BC | Checklist; only stations in checked states shown |
+| **State / Province** | `state` | All (OR, WA, ID, MT, NV, CA, UT, AZ, CO, BC) | Checklist; only stations in checked states shown |
 | **Drainage Area** | `drainage_area` (sq mi) | 0–90,000 | Range slider; stations outside range hidden |
 | **River Basin** | `basin` | (none) | Multi-select dropdown; empty = no filter |
 | **HUC Code** | `huc_code` | (none) | Multi-select dropdown; empty = no filter |
