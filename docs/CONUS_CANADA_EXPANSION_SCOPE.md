@@ -14,8 +14,9 @@ It is feasible, and the forecast model is not the obstacle.
   the Northwest has never been checked.
 - **Model time is small.** Of the daily ~45 minutes, about 100 seconds is the model. The rest is
   mostly fetching and preparing weather.
-- **Storage is the first hard limit.** The database would grow from 26 GB to roughly 95-120 GB. The
-  server has 43 GB free.
+- **Storage is solvable with a different layout.** Done the way it is now, the database would grow from
+  26 GB to roughly 95-120 GB, and the server has 43 GB free. Keeping full history in compressed files and
+  only recent years in the database (section 5, chosen 2027-01-01) brings that to about 15 GB, plus yearly growth.
 - **Images and observation pulls are the slow parts.** At today's speed an image round would take about
   3 hours, and the Canadian pull about 3 hours. Both need a different method, not just a bigger server.
 - **Other centers' forecasts are easy to pull but patchy.** Only 2,363 of 8,022 forecast-capable points
@@ -99,32 +100,54 @@ The USGS range depends on whether time follows configured stations (2,890 to 8,2
 - **Canadian history:** the real-time service keeps about 30 days. Older approved data comes from
   the HYDAT database, which ends about a year back, so a gap between the two is likely at new stations.
 - **Backfill:** the US record alone is about 158 million daily values [M]. It should be loaded from
-  bulk downloads, once, over several days.
+  bulk downloads, once, over several days, straight into the history files (section 5).
 
 ## 5. Storage
 
-| | Today [M] | Expanded [E] | Basis |
-|---|---|---|---|
-| Observations | 13 GB | ~70 GB | 158M US + ~37M Canadian daily values x ~370 bytes |
-| Daily percentiles | 10 GB | ~23 GB | 4,868 to ~10,900 stations, same rows each |
-| River forecasts | 3.1 GB | +2 to 6 GB a year | 2,400-8,000 points, two rounds a day |
-| Mamba forecasts | ~1.5 MB a day | +5 GB a year | 512 to ~4,800 basins |
-| Plots, statistics, PNGs | under 0.1 GB | ~1 GB | ~90 KB per station |
-| **Database total** | **26 GB** | **~95-120 GB, then +10-15 GB a year** | |
+**Chosen approach (owner, 2027-01-01):** full history in compressed files, recent years in the database.
 
-Canadian rows assume ~14,000 days per station. The disk is 193 GB with **43 GB free** [M], so full
-history does not fit.
+1. **History: one compressed Parquet file per station**, holding the full daily record. Old values rarely
+   change and the dashboard reads one station at a time, which suits files.
+2. **Database: the last 3 years of observations**, where values are still being revised and where the map
+   and scoring read across stations.
+3. **Percentiles: store each station's thresholds, not a row per station per day.** The day's color is
+   worked out from them. Daily rows are kept for the same 3 years, so the map's date picker stays fast.
+4. **Refresh the full history about once a year** to pick up late corrections by USGS and Environment
+   Canada.
 
-Ways to cut it:
-- **Keep less history.** Starting at 1980 would save a large part, at the cost of full-period-of-record
-  plots and long-record percentiles.
-- **Index review.** Two observation indexes of 3.4 GB each look largely redundant. Dropping one would
-  save about a quarter of that table. Needs checking first.
-- **Compute percentiles on demand** instead of storing one row per station per day.
+| | Today [M] | Same layout, CONUS + Canada [E] | Chosen layout, CONUS [E] | Chosen layout, + Canada [E] |
+|---|---|---|---|---|
+| Observations in the database | 13 GB | ~70 GB | ~3.5 GB | ~4.5 GB |
+| Daily percentiles in the database | 10 GB | ~23 GB | ~2.5 GB | ~3 GB |
+| River forecasts so far | 3.1 GB | 3.1 GB | 3.1 GB | 3.1 GB |
+| History files | none | none | ~1.5 GB | ~2 GB |
+| Plots, thresholds, PNGs | under 0.1 GB | ~1 GB | ~1 GB | ~1 GB |
+| **Total** | **26 GB** | **~95-120 GB** | **~12 GB** | **~14 GB** |
+| Growth a year | | +10-15 GB | +6-10 GB | +7-11 GB |
 
-**Backups:** the database is not backed up today (ARCHITECTURE.md section 6.1, an accepted exposure).
-At this size a re-download takes days, so that decision is worth revisiting. Backups roughly double the
-disk needed unless they are stored elsewhere.
+How the numbers were made:
+- **Files:** 8.5 bytes per daily value [M], from compressing 250 real station records (7.3 million values).
+  CONUS has about 158 million values, so ~1.3 GB, plus the stations already held. Only date and flow were included;
+  keeping quality codes adds a little.
+- **Database:** ~370 bytes per observation and ~265 per percentile row, indexes included [M], times 3 years of days.
+- **Growth** is almost all forecasts: 2-6 GB a year from river centers and 4-5 GB from Mamba. Observations and
+  percentiles stop growing, because days older than 3 years leave the database.
+
+**What this changes**
+- **A larger disk is no longer a precondition for CONUS.** The pilot should confirm the sizes.
+- **DataOps must read history from two places.** Its API should hide this, so the dashboard, ResidCast and
+  Mamba keep asking one question and get one series. This is the main work.
+- **Values older than 3 years leave the database only after** their file has been written, read back and compared
+  row by row. Nothing is deleted before that check passes.
+- **Coloring the map for a date more than 3 years ago becomes slower**, since it must read many files.
+  Options: accept it, or limit the picker.
+- **Space is not returned by deleting rows alone.** The tables must be rebuilt once, which needs free
+  space for the copy and a short pause in writes.
+- **Moving today's stations first** would free about 21 GB [E] and prove the design before any new station is added.
+
+**Backups:** the database is not backed up today (ARCHITECTURE.md section 6.1, an accepted exposure). The
+history files are small enough to copy off the server easily. The forecast archive deserves it most, because NOAA
+forecasts cannot be downloaded again.
 
 ## 6. Mamba
 
@@ -195,11 +218,11 @@ so it stays in the Northwest until one is collected. It takes 40-47 minutes for 
 | Canadian stations | 297 | 297 | 2,627 |
 | Live forecast points (Jan 1) | 359 | 2,321 | 2,321 |
 | Mamba basins | 512 | ~3,800 [E] | ~4,800 [E] |
-| Database | 26 GB | ~80-100 GB [E] | ~95-120 GB [E] |
+| Storage, chosen layout (section 5) | 26 GB | ~12 GB [E] | ~14 GB [E] |
 | Mamba model time, same card | ~100 s | ~12 min [E] | ~16 min [E] |
 | Image round at today's speed | ~20 min | ~2.5-3 h [E] | ~3-3.5 h [E] |
 
-Phase 1 keeps the 69 BC basins already running; Alaska's 42 live points are left out. **Phase 1 carries most of the cost:** storage, images on demand, the map and the
+Phase 1 keeps the 69 BC basins already running; Alaska's 42 live points are left out. **Phase 1 carries most of the cost:** the storage change, images on demand, the map and the
 skill check all have to be solved for CONUS. Canada then adds stations to a system that already works,
 plus three problems of its own.
 
@@ -209,9 +232,10 @@ plus three problems of its own.
 |---|---|---|
 | **1a. Archive now** | Save every live forecast from all centers, twice a day. No display. | None: history is lost each day it waits |
 | **1b. Find out** | Time each Mamba stage. Score Mamba by region on past data (section 12). Recount live forecasts in spring. | Skill is acceptable in at least some regions |
-| **1c. Pilot** | California-Nevada or Colorado, end to end: observations, forecasts, Mamba, map, images on demand | Runs for a month without hand work |
-| **1d. Infrastructure** | About 150-200 GB more disk including room to work, backups, bulk pulls, fewer stored rows | Pilot data fits with room to spare |
-| **1e. Roll out** | Region by region | Each region passes its own skill check |
+| **1c. New storage layout** | Move today's stations to history files plus 3 years in the database; compute percentiles from thresholds | Files match the database row for row; dashboard, ResidCast and Mamba inputs unchanged |
+| **1d. Pilot** | California-Nevada or Colorado, end to end: observations, forecasts, Mamba, map, images on demand | Runs for a month without hand work |
+| **1e. Infrastructure** | Bulk pulls, backups of the files and forecast archive, more disk only if the pilot shows a need | Pilot data fits with room to spare |
+| **1f. Roll out** | Region by region | Each region passes its own skill check |
 
 **Why California-Nevada or Colorado first:** their forecasts are nearly all flow (275 of 287 and 309 of
 311), dashboard states already include CA, NV, UT, AZ and CO, and the hydrology is the closest step from
@@ -233,7 +257,7 @@ drainage areas should be handled per station from the start.
 
 1. Who is this for, and how many people? One user and a public national site need different servers.
 2. Is the goal every gauge, or only places with a forecast? Forecast-only is perhaps 6,500 stations rather than ~10,900 (the same guess as section 7).
-3. Full period of record, or 1980 onward?
+3. ~~Full period of record, or 1980 onward?~~ Decided 2027-01-01: full record, in files (section 5).
 4. Stay on the home GPU, or pay for a rented one?
 5. Should regions with weak Mamba skill be hidden, or shown with a warning?
 
@@ -280,4 +304,5 @@ Those last two are general expectations, not tested. Its licence, accuracy and r
 - GloFAS: `ewds.climate.copernicus.eu/datasets/cems-glofas-forecast`, `open-meteo.com/en/docs/flood-api`.
 - Mamba: `precip-runoff-models/tracks/caravan_ensemble/` `FINDINGS.md`, `ops/RUNBOOK.md`, `configs/`.
 - Stack: `~/projects/ARCHITECTURE.md`, `HANDOFF-nwrfc-domain-extension.md`, `BACKLOG-2026-12-16.md`.
+- File size per value: 250 files in `resid-cast/cache/observations`, rewritten in memory with zstd.
 - Sizes and times: `streamflow_db` and `resid_cast` tables, `data_pull_logs`, rebuild output of 2026-12-31.
