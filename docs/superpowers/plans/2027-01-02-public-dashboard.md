@@ -38,15 +38,22 @@ loses anything but convenience. If it is wrong or misread during a flood, that m
 
 Phase 1, while still signed in
 
-- **P1** No admin button, page or callback remains, and nothing imports `dashboard_admin`. `/admin` shows the normal map. No page links to a DataOps admin address. All other control ids stay.
+- **P1** No admin button, page or callback remains, and nothing imports `dashboard_admin`. `/admin` shows the normal map. No page links to a DataOps admin address. The "Dashboard" button goes too (`show-dashboard-btn`), since it only switched back from Admin. All other control ids stay, `dashboard-content` included.
 - **P2** An "About" button in the top bar opens a dialog with: what the site is; the notice (P3); what ResidCast and ECMWF-Mamba are, in a sentence each, marked experimental; the credits (P4); a link to the GitHub issues page for problems. It opens and closes without a server request and works on `/station/<id>`.
 - **P3** One notice text, kept in `config.py`, shown at the bottom of every view and in the dialog: "Not an official forecast. Data is provisional and forecasts can be wrong. For safety decisions use the National Weather Service." with a link to `https://water.noaa.gov`.
-- **P4** Credits, in the dialog: USGS; Environment and Climate Change Canada ("Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada", linked); National Weather Service and NWRFC; ECMWF open data, CC-BY-4.0, linked, saying it was modified (used as input to a model). Caravan training data if confirmed.
+- **P4** Credits, in the dialog: USGS; Environment and Climate Change Canada ("Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada", linked); National Weather Service and NWRFC; ECMWF open data, CC-BY-4.0, linked, saying it was modified (used as input to a model). Caravan (training data, CC-BY-4.0, linked to https://doi.org/10.1038/s41597-023-01975-w).
 - **P5** When a plot shows ResidCast, ECMWF-Mamba or their recent means, it carries the text "ResidCast and ECMWF-Mamba are experimental", naming only the ones shown. Not when only NWRFC or observations are shown. Readable in both themes, never in the plot cache, and not covering the data, the range buttons or the flood labels.
 - **P6** The hover card says "ResidCast and Mamba forecasts are experimental" in its text area. The images are unchanged.
 - **P7** No visitor-facing message contains an exception's text. Each says what failed and to try again shortly; the details go to the log.
 - **P8** With several processes, flood data from an older NOAA reading never replaces newer data in the browser, and "no data yet" never replaces data. A change of state for the same reading (fresh to late) still comes through. (Otherwise the flood map would redraw back and forth between processes.)
 - **P9** Statistics cache files are written to a temporary file and then moved into place, so a second process never reads half a file.
+
+Interfaces for phase 1
+
+- `utils/config.py`: `PUBLIC_NOTICE` (the P3 text), `OFFICIAL_FORECAST_URL = "https://water.noaa.gov"`, `ISSUES_URL = "https://github.com/geoskimoto/usgs-streamflow-dashboard/issues"`, `EXPERIMENTAL_HOVER_NOTE` (the P6 text).
+- `components/about.py`: `build_site_notice()` (id `site-notice`) and `build_about_dialog()` (a `dbc.Modal`, id `about-dialog`, closed at first). Button id `about-btn` in the header. The toggle is a clientside callback on `about-dialog.is_open`. External links open in a new tab with `rel="noopener noreferrer"`.
+- `viz_manager.add_forecast_layers` adds one annotation named `experimental-note` when a ResidCast or ECMWF-Mamba trace (forecast or recent mean or band) was drawn: "ResidCast and ECMWF-Mamba are experimental", "ResidCast is experimental" or "ECMWF-Mamba is experimental". `apply_theme(dark=True)` leaves it readable.
+- `utils/flood_status.py`: `should_replace(new, current) -> bool` for P8. True when there is no current data, when `new` is from a later NOAA reading, or when it is from the same reading and differs. False when it is equal, from an earlier reading, or has no reading (`fetched_at` None) while `current` has one. `app.refresh_flood_status_store` uses it.
 
 Phase 2, going public
 
@@ -74,7 +81,8 @@ Existing tests that must change, by the test author: `test_sso_integration.py` (
 
 Revert pull request 2 and restart: the sign-in is back. `JWT_SECRET` stays in the production `.env`, so nothing else is needed.
 
-## Open questions
+## Settled (2027-01-02)
 
-1. Contact: GitHub issues link only (default), or also an email address?
-2. Caravan: confirm that Mamba was trained on it, so it can be credited correctly.
+- Problems are reported through the GitHub issues page only; no email address.
+- Mamba was trained on Caravan; credit it.
+- The test author may change the two existing test files named above.
