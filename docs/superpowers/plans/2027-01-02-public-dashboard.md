@@ -48,6 +48,19 @@ Phase 1, while still signed in
 - **P8** With several processes, flood data from an older NOAA reading never replaces newer data in the browser, and "no data yet" never replaces data. A change of state for the same reading (fresh to late) still comes through. (Otherwise the flood map would redraw back and forth between processes.)
 - **P9** Statistics cache files are written to a temporary file and then moved into place, so a second process never reads half a file.
 
+Added after the load check (2027-01-02), approved by the user
+
+The load check passed (10 visitors at once, no failed requests), but one visit uploaded 42 MB: the browser holds the full gauge
+list (4.2 MB) in `gauges-store` and sends it back with about ten callbacks. Two gauges (12149000, 13015000) also still drew a
+ResidCast run from 2026-09-22 as if it were for next September, because no newer NWRFC run reaches us for them.
+
+- **P12** The browser never holds or sends the gauge list. `gauges-store` holds a small marker, `{'count': n}`; empty (`[]`) when loading failed, as now. Callbacks that had the list in `gauges_data` read it on the server.
+  - `USGSDataManager.gauge_records() -> list`: the slim records `load_gauge_data` used to send (same columns, JSON-safe, missing values as before), made once per process and rebuilt when the station list is reloaded. Loads the stations if this process hasn't yet. `[]` on failure, never raises. A caller changing its copy can't change what others get.
+  - `app.gauge_list(gauges_data) -> list`: a list is returned as it is (existing callers and tests pass one); empty or None gives `[]`; a marker gives `data_manager.gauge_records()`.
+  - Everything that used the list behaves as before: map, filters and counts, gauge clicks, `?site=` and `/station/` addresses, unknown ids, plots, period of record, volume card. No callback's response contains the list either.
+  - A process that hasn't loaded the list (after a restart) answers correctly. If it can't load it, the result is the same as with no gauges.
+- **P13** A forecast whose dates have all passed is not drawn. `USGSDataManager.current_runs(runs, now=None) -> list`: the runs whose last `datetime` is today or later, by Pacific calendar day, in the same order. Runs with no usable dates are dropped. None or empty gives `[]`. Timestamps with a time zone are converted to Pacific; those without are taken as they are. Never raises. Applied to all four forecast kinds (NWRFC, ResidCast, blended, ECMWF-Mamba) for the plots (`update_multi_plots`) and for new hover images (`manage_cache`). The `get_*_forecasts` methods are unchanged, because other code and tests use them for past runs. A gauge with no current ECMWF-Mamba run says so, as it does today when there is none. Recent means are not affected.
+
 Interfaces for phase 1
 
 - `utils/config.py`: `PUBLIC_NOTICE` (the P3 text), `OFFICIAL_FORECAST_URL = "https://water.noaa.gov"`, `ISSUES_URL = "https://github.com/geoskimoto/usgs-streamflow-dashboard/issues"`, `EXPERIMENTAL_HOVER_NOTE` (the P6 text).
