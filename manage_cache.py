@@ -494,14 +494,15 @@ def _decode_binary_array(raw_val):
     return struct.unpack(f'{n}{fmt}', raw[:n * size])
 
 
-def _find_y_max_in_window(fig, x_min: int, x_max: int, include=None) -> float:
+def _find_y_max_in_window(fig, x_min: int, x_max: int, include=None) -> float | None:
     """
-    Scan traces and return the max y value where x falls within [x_min, x_max].
+    Scan traces and return the max y value where x falls within [x_min, x_max],
+    or None when there is no value there. Zero is a value: a dry stream has flow data.
     ``include`` is an optional predicate choosing which traces count (default: all).
     x values are day-of-water-year integers (1–366).
     Handles both plain lists and Plotly binary-encoded arrays.
     """
-    y_max = 0.0
+    y_max = None
     for trace in fig.data:
         if include is not None and not include(trace):
             continue
@@ -517,7 +518,9 @@ def _find_y_max_in_window(fig, x_min: int, x_max: int, include=None) -> float:
                     continue
                 try:
                     if x_min <= int(x_val) <= x_max:
-                        y_max = max(y_max, float(y_val))
+                        value = float(y_val)
+                        if value == value:  # not NaN
+                            y_max = value if y_max is None else max(y_max, value)
                 except (TypeError, ValueError):
                     continue
         except Exception:
@@ -863,9 +866,10 @@ def _rebuild_png_one(site_id: str, dm, vm,
                     if (d - doy_today) % _PNG_TICK_DAYS == 0]
         ticktext = [(wy_start + timedelta(days=d - 1)).strftime("%b %-d") for d in tickvals]
 
-        y_max = (_find_y_max_in_window(fig, doy_min, doy_max, include=_sets_png_y_range)
-                 or _find_y_max_in_window(fig, doy_min, doy_max))
-        y_ceiling = max(y_max * 1.10, _PNG_MIN_Y_CEILING_CFS)
+        y_max = _find_y_max_in_window(fig, doy_min, doy_max, include=_sets_png_y_range)
+        if y_max is None:
+            y_max = _find_y_max_in_window(fig, doy_min, doy_max)
+        y_ceiling = max((y_max or 0.0) * 1.10, _PNG_MIN_Y_CEILING_CFS)
 
         fig.update_layout(
             xaxis=dict(
