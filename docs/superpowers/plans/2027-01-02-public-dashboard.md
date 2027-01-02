@@ -29,7 +29,7 @@ loses anything but convenience. If it is wrong or misread during a flood, that m
 | Topic | Decision |
 |---|---|
 | Parallel requests | 3 gunicorn processes (`--workers 3`), no threads, no `--preload` (it would stop the background refresh threads). About 1 GB. |
-| Abuse limit | nginx, per address: 10 requests a second with a burst of 60, then 429. A page load sends a burst of requests, so the burst must be generous. |
+| Abuse limit | nginx, per address: 10 requests a second with a burst of 200, then 429. Measured: a page load sends about 75 requests, and a quick reload peaks at 72 waiting; a burst of 60 would have refused up to 12 of them. |
 | Experimental label | On the plot itself, so that a screenshot carries it, plus a line in the hover card. |
 | Notice and credits | One line always visible at the bottom, and an "About" button (in the Admin button's place) with the full text. |
 | Order | Everything else goes live first, behind the sign-in. Removing the sign-in is a separate, last pull request that can be undone alone. |
@@ -99,3 +99,8 @@ Revert pull request 2 and restart: the sign-in is back. `JWT_SECRET` stays in th
 - Problems are reported through the GitHub issues page only; no email address.
 - Mamba was trained on Caravan; credit it.
 - The test author may change the two existing test files named above.
+
+## Backlog (low)
+
+- `current_runs` raises on a `now` without a time zone or on `runs` that isn't a list. No caller passes either.
+- The plot-callback tests in `test_flood_levels_plot.py`, `test_flood_levels_panel.py` and `test_flood_peak_flow_missing.py` use fixed December 2026 forecasts, which have ended, so they now check flood levels on plots without forecasts.
