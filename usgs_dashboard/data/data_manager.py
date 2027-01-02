@@ -14,6 +14,7 @@ import logging
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from zoneinfo import ZoneInfo
 
 from ..utils.config import TARGET_STATES, CACHE_DURATION, MAX_YEARS_LOAD, GAUGE_COLORS
 from ..utils.units import convert_frame, normalize_unit
@@ -50,6 +51,9 @@ STAGE_GAUGES_PATH = os.path.join(
 _RECENT_VERIFICATION_TTL = 3600.0
 
 logger = logging.getLogger(__name__)
+
+
+_PACIFIC = ZoneInfo('America/Los_Angeles')
 
 
 class USGSDataManager:
@@ -166,6 +170,57 @@ class USGSDataManager:
         logger.info(f"   API enabled: {self.adapter.api_enabled}")
         logger.info(f"   Cache enabled: {self.adapter.cache_enabled}")
     
+    # What the map, filters and plots need of a station.
+    _GAUGE_COLUMNS = (
+        'site_id', 'station_number', 'station_name', 'state',
+        'latitude', 'longitude', 'drainage_area', 'station_status',
+        'huc_code', 'basin', 'nwrfc_id', 'color', 'catchment_area',
+        'site_no', 'station_nm', 'name', 'status',
+    )
+
+    def gauge_records(self) -> List[Dict]:
+        """Every gauge as a JSON-safe dict with the columns the callbacks use. [] on failure, never raises.
+
+        Made once per process, and again when the station list is reloaded.
+        """
+        try:
+            if self._stations_cache is None:
+                self.load_regional_gauges()
+            source = self._stations_cache
+            if source is None:
+                return []
+            kept = getattr(self, '_gauge_records', None)
+            if kept is None or kept[0] is not source:
+                table = source[[c for c in self._GAUGE_COLUMNS if c in source.columns]].astype(object)
+                for col in table.columns:
+                    if table[col].map(lambda v: isinstance(v, bytes)).any():
+                        table[col] = None
+                kept = (source, table.where(table.notna(), None).to_dict('records'))
+                self._gauge_records = kept
+            return [dict(record) for record in kept[1]]
+        except Exception as e:
+            logger.error(f"Gauge records unavailable: {e}", exc_info=True)
+            return []
+
+    @staticmethod
+    def current_runs(runs, now: Optional[datetime] = None) -> List[Dict]:
+        """The forecast runs that reach today (Pacific) or later, in the same order.
+
+        When a source stops, its last run would otherwise stay on the plots for good, and after
+        Oct 1 it is drawn a year late, because the axis has no year.
+        """
+        today = pd.Timestamp(now or datetime.now(timezone.utc)).tz_convert(_PACIFIC).date()
+        current = []
+        for run in runs or []:
+            try:
+                times = [pd.Timestamp(t) for t in run['data']['datetime'] if pd.notna(t)]
+                days = [(t.tz_convert(_PACIFIC) if t.tzinfo else t).date() for t in times]
+                if days and max(days) >= today:
+                    current.append(run)
+            except Exception as e:
+                logger.warning(f"Forecast run without usable dates left out: {e}")
+        return current
+
     def load_regional_gauges(self, refresh=False, max_sites=None) -> pd.DataFrame:
         """
         Load all USGS gauges with metadata from DataOps API.

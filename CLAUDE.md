@@ -61,7 +61,7 @@ Key standalone file:
 
 ## UI Layout and Theming (map-first redesign)
 
-Layout: sticky top bar (brand, Dashboard/Admin, flow-date picker, filters toggle, theme toggle) → filter rail
+Layout: sticky top bar (brand, flow-date picker, filters toggle, theme toggle, About) → filter rail
 (left, collapsible) → map stage (fit-to-window) with a collapsible **detail panel** on the right (gauge info,
 history buttons, water-year plot, period-of-record analysis). Below 1200px the panel stacks under the map.
 Design reference: `Documentation/design/map-first-mock.html`; plan and decisions: `Documentation/MAP_FIRST_REDESIGN_PLAN.md`.
@@ -85,6 +85,15 @@ Design reference: `Documentation/design/map-first-mock.html`; plan and decisions
   callback that writes `#map-hover-panel`'s `style` (see `hover_zoom.js`).
 - **Callback ids are stable:** the redesign moved components without renaming them. `tests/test_layout_ids.py` guards the
   required ids and that every callback target exists in the layout.
+- **Public notice and About:** `components/about.py` builds the fixed notice bar and the About dialog (sources, licences, problem
+  reports); the wording lives in `utils/config.py`. There is no Admin page any more. Plots with ResidCast or ECMWF-Mamba carry an
+  "experimental" line. Plan: `docs/superpowers/plans/2027-01-02-public-dashboard.md`.
+- **The gauge list stays on the server:** `gauges-store` holds only `{'count': n}`. Callbacks that need the records start with
+  `gauges_data = gauge_list(gauges_data)`. Never put the list back in a store: each visit then uploads about 42 MB.
+- **Ended forecasts are not drawn:** `USGSDataManager.current_runs()` drops runs whose last date has passed (Pacific day), in the
+  plots and in the hover images. Tests need relative dates or a fixed clock, or their forecasts end.
+- **More than one process:** the service is meant to run 3 gunicorn workers, without threads (the map and plot objects hold the current
+  gauge) and without `--preload` (it would stop the background refresh). Nothing may rely on memory shared between requests.
 - **Local visual checks:** the app sits behind SSO, so run it locally with the auth check stubbed (do not commit that stub).
 
 ---

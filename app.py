@@ -23,7 +23,7 @@ import threading
 logger = logging.getLogger(__name__)
 
 # Import dashboard components
-from usgs_dashboard.data.data_manager import get_data_manager
+from usgs_dashboard.data.data_manager import USGSDataManager, get_data_manager
 from usgs_dashboard.data import plot_cache_manager
 from usgs_dashboard.components.map_component import get_map_component
 from usgs_dashboard.components.viz_manager import get_visualization_manager
@@ -119,9 +119,12 @@ server.secret_key = os.environ.get('SECRET_KEY', 'dev-secret-change-in-productio
 from streamflows_auth import protect_app
 protect_app(server, "streamflow")
 
-# Global variables
-gauges_df = pd.DataFrame()
-selected_gauge_id = None
+def gauge_list(gauges_data) -> list:
+    """The gauge records behind the browser's `gauges-store` value, which is only a marker."""
+    if isinstance(gauges_data, list):
+        return gauges_data
+    return data_manager.gauge_records() if gauges_data else []
+
 
 
 def _icon(name: str) -> html.Span:
@@ -734,7 +737,8 @@ app.layout = html.Div([
     dcc.Store(id='dark-mode-store', data=False),  # True = dark mode (default off; light mode)
     dcc.Store(id='flow-unit-store', data='cfs'),  # display unit; no storage_type -> resets to cfs on every load
     dcc.Store(id='annual-summary-requested', data=False),
-    dcc.Store(id='gauges-store'),
+    dcc.Store(id='gauges-store'),             # marker only, see gauge_list()
+    dcc.Store(id='selected-gauge-position'),  # {'site_id', 'lat', 'lon'}, for the deep-link zoom
     dcc.Store(id='selected-gauge-store'),
     dcc.Store(id='url-sync-dummy'),
     dcc.Store(id='station-page-dummy'),
@@ -883,45 +887,23 @@ def load_gauge_data(pathname):
         
         logger.info(f"Loaded {len(filters_df)} stations from DataOps API")
         
-        global gauges_df
-        gauges_df = filters_df.copy()
-        
-        # Drop columns that can't be JSON-serialized
-        if 'years_of_record' in gauges_df.columns:
-            gauges_df = gauges_df.drop('years_of_record', axis=1)
-        
-        # Slim payload: keep only columns needed by map + filter callbacks
-        _keep_cols = [
-            'site_id', 'station_number', 'station_name', 'state',
-            'latitude', 'longitude', 'drainage_area', 'station_status',
-            'huc_code', 'basin', 'nwrfc_id', 'color', 'catchment_area',
-            'site_no', 'station_nm', 'name', 'status',
-        ]
-        available = [c for c in _keep_cols if c in gauges_df.columns]
-        gauges_df = gauges_df[available]
+        # The list stays on the server: callbacks get it from gauge_list(). Sending it to the browser
+        # meant that the browser sent all 4 MB back with every callback that used it.
+        records = data_manager.gauge_records()
+        if not records:
+            raise RuntimeError("no gauge records")
 
-        # Convert any remaining binary columns to None
-        for col in gauges_df.columns:
-            if gauges_df[col].dtype == object:
-                sample = gauges_df[col].dropna().head(1)
-                if len(sample) > 0 and isinstance(sample.iloc[0], bytes):
-                    gauges_df[col] = None
+        active_count = sum(r.get('station_status') == 'Active' for r in records)
+        alert_msg = (f"Successfully loaded {len(records)} gauges from {', '.join(TARGET_STATES)} "
+                     f"({active_count} active, {len(records) - active_count} inactive)")
 
-        alert_msg = f"Successfully loaded {len(gauges_df)} USGS gauges from {', '.join(TARGET_STATES)}"
-        if 'station_status' in gauges_df.columns:
-            active_count = (gauges_df['station_status'] == 'Active').sum()
-            alert_msg += f" ({active_count} active, {len(gauges_df) - active_count} inactive)"
-        
-        gauges_data = gauges_df.to_dict('records')
-        logger.debug(f"Returning {len(gauges_data)} gauge records")
-        
         alert = dbc.Alert(
             alert_msg,
             color="success",
             dismissable=True,
             duration=4000
         )
-        return gauges_data, alert, len(gauges_data)
+        return {'count': len(records)}, alert, len(records)
         
     except Exception as e:
         logger.error(f"Error in load_gauge_data: {e}", exc_info=True)
@@ -1334,6 +1316,7 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
                                      show_resid_cast_only, show_product_a_only, percentile_bands, dark_mode, selected_gauge, pathname=None,
                                      color_mode='percentile', flood_view='forecast', flood_hide=None, flood_status=None):
     """Update the gauge map based on simplified filters."""
+    gauges_data = gauge_list(gauges_data)
     if is_station_page(pathname):
         # Station page hides the map; skip the rebuild. (The URL is known by the time gauges load.)
         return no_update, no_update, no_update
@@ -1624,6 +1607,7 @@ def url_selection_outputs(site_id_from_url, gauges_data, current_selection, url_
 )
 def handle_gauge_selection(clickData, gauges_data):
     """Handle gauge selection from map click."""
+    gauges_data = gauge_list(gauges_data)
     if not clickData or not gauges_data:
         return None, "", {"display": "none"}, html.P("Select a gauge on the map to view details.", className="text-muted")
     
@@ -1658,6 +1642,7 @@ def handle_gauge_selection(clickData, gauges_data):
 )
 def select_gauge_from_url(pathname, search, gauges_data, current_selection):
     """Select the station named by /station/<id> or /?site=<id> once the gauge list is loaded."""
+    gauges_data = gauge_list(gauges_data)
     url_changed = callback_context.triggered_id in ('url',)
     return url_selection_outputs(parse_station_site_id(pathname, search),
                                  gauges_data, current_selection, url_changed)
@@ -1681,28 +1666,38 @@ app.clientside_callback(
     State('url', 'pathname'),
 )
 
+@app.callback(
+    Output('selected-gauge-position', 'data'),
+    Input('selected-gauge-store', 'data'),
+    State('gauges-store', 'data'),
+    prevent_initial_call=True,
+)
+def locate_selected_gauge(selected, gauges_data):
+    """Where the selected gauge is, for the browser: filters may have left it off the map."""
+    gauge = next((g for g in gauge_list(gauges_data) if str(g.get('site_id')) == str(selected)), None)
+    if not gauge or gauge.get('latitude') is None or gauge.get('longitude') is None:
+        return None
+    return {'site_id': str(selected), 'lat': gauge['latitude'], 'lon': gauge['longitude']}
+
+
 # Deep link (/?site=<id>): zoom the live map to that station once. Plotly.relayout on the graph div
 # (not a figure replacement) so the view survives later map rebuilds, which keep the user's view via
 # uirevision. Retries until the map has rendered. No-op on /station/ pages (map hidden) and for clicks.
 app.clientside_callback(
     """
-    function(selected, gauges, search, pathname) {
+    function(selected, position, gauges, search, pathname) {
         var NU = window.dash_clientside.no_update;
-        if (!selected || !gauges || window.__deepLinkZoomed) { return NU; }
+        if (!selected || !position || window.__deepLinkZoomed) { return NU; }
         if (pathname && pathname.indexOf('/station/') === 0) { return NU; }
         var site = new URLSearchParams(search || '').get('site');
         if (!site || String(site) !== String(selected)) { return NU; }
-        var g = null;
-        for (var i = 0; i < gauges.length; i++) {
-            if (String(gauges[i].site_id) === String(selected)) { g = gauges[i]; break; }
-        }
-        if (!g || g.latitude == null || g.longitude == null) { return NU; }
+        if (position.site_id !== String(selected)) { return NU; }   // the last gauge's: wait for the new one
         window.__deepLinkZoomed = true;
         var tries = 0;
         (function zoom() {
             var gd = document.querySelector('#gauge-map .js-plotly-plot');
             if (gd && gd.data && gd.data.length && window.Plotly) {
-                window.Plotly.relayout(gd, {'map.center': {lat: g.latitude, lon: g.longitude}, 'map.zoom': 9});
+                window.Plotly.relayout(gd, {'map.center': {lat: position.lat, lon: position.lon}, 'map.zoom': 9});
             } else if (tries++ < 50) {
                 setTimeout(zoom, 200);
             }
@@ -1711,7 +1706,8 @@ app.clientside_callback(
     }
     """,
     Output('deep-link-zoom-dummy', 'data'),
-    Input('selected-gauge-store', 'data'),
+    [Input('selected-gauge-store', 'data'),
+     Input('selected-gauge-position', 'data')],
     [State('gauges-store', 'data'),
      State('url', 'search'),
      State('url', 'pathname')],
@@ -1753,7 +1749,7 @@ app.clientside_callback(
 # Triggered only when the user clicks a station; does not cause a full map rebuild.
 app.clientside_callback(
     """
-    function(selectedGauge, gaugesData, figure, colorMode) {
+    function(selectedGauge, position, figure, colorMode) {
         if (!figure) return window.dash_clientside.no_update;
 
         // Remove any existing selection highlight traces
@@ -1761,17 +1757,24 @@ app.clientside_callback(
             return trace.name !== 'Selected Gauge' && trace.name !== 'Selection Outer Ring';
         });
 
-        if (!selectedGauge || !gaugesData) {
+        if (!selectedGauge) {
             return Object.assign({}, figure, {data: filteredData});
         }
 
-        // Find the clicked station
+        // Each map point carries its own coordinates (see _build_customdata). A linked gauge that the
+        // filters hide isn't on the map, so that one waits for its position from the server.
         var gauge = null;
-        for (var i = 0; i < gaugesData.length; i++) {
-            if (String(gaugesData[i].site_id) === String(selectedGauge)) {
-                gauge = gaugesData[i];
-                break;
-            }
+        filteredData.some(function(t) {
+            return (t.customdata || []).some(function(row) {
+                if (String(row[0]) !== String(selectedGauge)) return false;
+                gauge = {latitude: row[5], longitude: row[6]};
+                return true;
+            });
+        });
+        var byPosition = (window.dash_clientside.callback_context || {}).triggered_id === 'selected-gauge-position';
+        if (byPosition && gauge) return window.dash_clientside.no_update;   // the click already marked it
+        if (!gauge && position && position.site_id === String(selectedGauge)) {
+            gauge = {latitude: position.lat, longitude: position.lon};
         }
         if (!gauge) return Object.assign({}, figure, {data: filteredData});
 
@@ -1823,9 +1826,9 @@ app.clientside_callback(
     }
     """,
     Output('gauge-map', 'figure', allow_duplicate=True),
-    Input('selected-gauge-store', 'data'),
-    [State('gauges-store', 'data'),
-     State('gauge-map', 'figure'),
+    [Input('selected-gauge-store', 'data'),
+     Input('selected-gauge-position', 'data')],
+    [State('gauge-map', 'figure'),
      State('map-color-mode', 'value')],
     prevent_initial_call=True,
 )
@@ -1889,6 +1892,7 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
                        history_mode, dark_mode, refresh_n_clicks, flow_unit, gauges_data, window_width,
                        flood_levels_option=None):
     """Generate and display all streamflow plots for the selected site."""
+    gauges_data = gauge_list(gauges_data)
     if not selected_gauge:
         return [html.P("Select a gauge on the map to view streamflow plots.", className="text-muted")], None, None
 
@@ -1919,15 +1923,17 @@ def update_multi_plots(selected_gauge, highlight_years_text, chart_height, plot_
     if current_wy not in highlight_years:
         highlight_years.append(current_wy)
 
-    # Fetch NWRFC and ResidCast forecasts (fast — small payloads)
+    # Fetch NWRFC and ResidCast forecasts (fast — small payloads), leaving out any that have ended
+    current = USGSDataManager.current_runs
     forecast_data = None
     try:
-        forecast_data = data_manager.get_nwrfc_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
+        forecast_data = current(data_manager.get_nwrfc_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit))
     except Exception as e:
         logger.warning(f"Forecast fetch failed for {selected_gauge}: {e}")
-    resid_cast_data = data_manager.get_resid_cast_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
-    blended_data = data_manager.get_blended_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit)
-    ensemble_data = data_manager.get_ensemble_forecasts(selected_gauge, display_unit=flow_unit)
+    resid_cast_data = current(
+        data_manager.get_resid_cast_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit))
+    blended_data = current(data_manager.get_blended_forecasts(selected_gauge, num_runs=5, display_unit=flow_unit))
+    ensemble_data = current(data_manager.get_ensemble_forecasts(selected_gauge, display_unit=flow_unit))
     # Recent-performance overlay: fetched only when its plot option is ticked.
     recent_verification = None
     if 'recent_performance' in (plot_options or []):
@@ -2176,6 +2182,7 @@ def toggle_annual_summary_requested(selected_gauge, n_clicks):
 def render_annual_summary(requested, flow_unit, dark_mode, selected_gauge, gauges_data,
                           chart_height, plot_options, window_width):
     """Render period-of-record plots only when explicitly requested via button."""
+    gauges_data = gauge_list(gauges_data)
     from dash.exceptions import PreventUpdate
     flow_unit = flow_unit or 'cfs'
     if not requested or not selected_gauge:
@@ -2331,6 +2338,7 @@ def toggle_wyv_section(requested):
 def render_water_year_volume(requested, mode, vol_unit, dark_mode, selected_gauge, gauges_data,
                              chart_height, plot_options, window_width, highlight_text=None):
     """Render the Water Year Volume figure (data logic lives in data_manager/viz_manager)."""
+    gauges_data = gauge_list(gauges_data)
     selected_options = plot_options or []
     config = {
         "displaylogo": False,
@@ -2404,6 +2412,7 @@ def update_dropdown_options(selected_states):
 )
 def update_filter_summary(gauges_data):
     """Update the dynamic filter summary text and state options."""
+    gauges_data = gauge_list(gauges_data)
     if not gauges_data:
         return "Loading gauge data...", []
     
@@ -2484,6 +2493,7 @@ def update_drainage_display(value):
 )
 def update_realtime_filter_info(gauges_data):
     """Update the real-time filter info text with station count."""
+    gauges_data = gauge_list(gauges_data)
     if not gauges_data:
         return "Loading real-time station data..."
     
