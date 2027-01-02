@@ -1,0 +1,80 @@
+# Make the dashboard public
+
+Checking level: Critical (access control and deployment). Tests first by a separate agent, then one independent review round.
+
+## Goal and non-goals
+
+Anyone can open `dashboard.streamflows.org` without an account. Visitors can tell what is experimental, what is
+official and where the data comes from, and several people can use the site at once.
+
+Not in this plan: the other apps and the shared sign-in library stay exactly as they are. No accounts, analytics,
+or new features. The forecast services behind the dashboard stay private (their tokens are used only on the server).
+
+## Scale
+
+About a dozen visitors a day; a link shared during a flood could bring a few dozen at once. If the site is down, nobody
+loses anything but convenience. If it is wrong or misread during a flood, that matters, hence the notices.
+
+## What was found
+
+- The sign-in covers pages only. `/_dash-*`, `/assets/` and `/api/` are exempt in the shared library by design, so the data is already reachable without an account. Nothing found there is personal or secret.
+- One server process handles one request at a time. It uses about 330 MB; about 10 GB is free on a 4-core box.
+- The map and plot objects keep the "current gauge" on themselves, and `load_gauge_data` writes a global. Threads inside one process could mix visitors' data. Separate processes can't.
+- Two error messages show raw Python errors to the visitor, which can include internal addresses.
+- The Admin page shows status and links only. Its callbacks refer to parts that are mostly not on the page.
+- Licences: [ECMWF open data](https://www.ecmwf.int/en/forecasts/datasets/open-data) is CC-BY-4.0, and the [Environment Canada licence](https://eccc-msc.github.io/open-data/en/licence/) (v2.1.1) allows publishing. Both need credit. USGS and NOAA data are US government works; credit is customary.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Parallel requests | 3 gunicorn processes (`--workers 3`), no threads, no `--preload` (it would stop the background refresh threads). About 1 GB. |
+| Abuse limit | nginx, per address: 10 requests a second with a burst of 60, then 429. A page load sends a burst of requests, so the burst must be generous. |
+| Experimental label | On the plot itself, so that a screenshot carries it, plus a line in the hover card. |
+| Notice and credits | One line always visible at the bottom, and an "About" button (in the Admin button's place) with the full text. |
+| Order | Everything else goes live first, behind the sign-in. Removing the sign-in is a separate, last pull request that can be undone alone. |
+
+## Requirements
+
+Phase 1, while still signed in
+
+- **P1** No admin button, page or callback remains, and nothing imports `dashboard_admin`. `/admin` shows the normal map. No page links to a DataOps admin address. All other control ids stay.
+- **P2** An "About" button in the top bar opens a dialog with: what the site is; the notice (P3); what ResidCast and ECMWF-Mamba are, in a sentence each, marked experimental; the credits (P4); a link to the GitHub issues page for problems. It opens and closes without a server request and works on `/station/<id>`.
+- **P3** One notice text, kept in `config.py`, shown at the bottom of every view and in the dialog: "Not an official forecast. Data is provisional and forecasts can be wrong. For safety decisions use the National Weather Service." with a link to `https://water.noaa.gov`.
+- **P4** Credits, in the dialog: USGS; Environment and Climate Change Canada ("Contains information licenced under the Data Server End-use Licence of Environment and Climate Change Canada", linked); National Weather Service and NWRFC; ECMWF open data, CC-BY-4.0, linked, saying it was modified (used as input to a model). Caravan training data if confirmed.
+- **P5** When a plot shows ResidCast, ECMWF-Mamba or their recent means, it carries the text "ResidCast and ECMWF-Mamba are experimental", naming only the ones shown. Not when only NWRFC or observations are shown. Readable in both themes, never in the plot cache, and not covering the data, the range buttons or the flood labels.
+- **P6** The hover card says "ResidCast and Mamba forecasts are experimental" in its text area. The images are unchanged.
+- **P7** No visitor-facing message contains an exception's text. Each says what failed and to try again shortly; the details go to the log.
+- **P8** With several processes, flood data from an older NOAA reading never replaces newer data in the browser, and "no data yet" never replaces data. A change of state for the same reading (fresh to late) still comes through. (Otherwise the flood map would redraw back and forth between processes.)
+- **P9** Statistics cache files are written to a temporary file and then moved into place, so a second process never reads half a file.
+
+Phase 2, going public
+
+- **P10** `/`, `/station/<id>`, `/?site=<id>` and `/plot-png/<id>` answer without a sign-in and never redirect to the login page, with or without an old sign-in cookie. The app starts without `JWT_SECRET`, and the sign-in library is no longer in `requirements.txt`.
+- **P11** No response to a signed-out visitor contains a token or a private service address (page, layout, and the main callbacks).
+
+Existing tests that must change, by the test author: `test_sso_integration.py` (replaced by P10 tests) and the admin entries in `test_layout_ids.py` (its own comment says to remove them with the dead callbacks).
+
+## Steps
+
+1. Tests for P1-P9, then code: admin removal; notice, dialog and credits; experimental labels; error messages; flood and cache changes. A commit each.
+2. Load check on a local copy with 3 processes: 10 visitors at once loading the map, a gauge and "Full Period of Record". Target: no errors, a typical gauge plot under 3 s while a long one runs.
+3. Browser check in both themes, at phone width and on a station page.
+4. Pull request 1. You deploy it, and set 3 processes and the nginx limit. I check.
+5. Tests and code for P10-P11, the one independent review of both phases, then pull request 2.
+6. You deploy it. I check signed out.
+
+## Server changes (yours, need root)
+
+- systemd: a drop-in that sets `--workers 3`; commands come with pull request 1.
+- nginx: two lines in the site's vhost, added through CloudPanel so that it doesn't overwrite them.
+- The portal at `apps.streamflows.org` can keep its link.
+
+## Rollback
+
+Revert pull request 2 and restart: the sign-in is back. `JWT_SECRET` stays in the production `.env`, so nothing else is needed.
+
+## Open questions
+
+1. Contact: GitHub issues link only (default), or also an email address?
+2. Caravan: confirm that Mamba was trained on it, so it can be credited correctly.
