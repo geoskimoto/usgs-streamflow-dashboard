@@ -11,7 +11,8 @@ APP=/home/streamflowdash/htdocs/$HOST
 SERVICE=streamflow-dashboard.service
 WORKERS=3
 DROPIN=/etc/systemd/system/$SERVICE.d/workers.conf
-LIMIT=/etc/nginx/conf.d/streamflow-dashboard-limit.conf
+NGINX=/etc/nginx
+LIMIT=
 step() { printf '\n=== %s\n' "$*"; }
 die() { echo "STOP: $*" >&2; exit 1; }
 in_app() { sudo -H -u "$SITE_USER" git -C "$APP" "$@"; }
@@ -35,16 +36,19 @@ step "Checks"
 [ "$(id -u)" = 0 ] || die "run this as root."
 [ -d "$APP/.git" ] || die "$APP is not a git checkout."
 systemctl cat "$SERVICE" >/dev/null || die "$SERVICE not found."
-[ -d /etc/nginx/conf.d ] || die "/etc/nginx/conf.d does not exist; the limit needs another place."
 nginx -t 2>/dev/null || die "the current nginx settings already fail 'nginx -t'. Nothing was changed."
 echo "OK"
 
 step "1. Pull the code"
+before=$(in_app rev-parse HEAD)
 in_app pull --ff-only origin main || die "the pull failed. Nothing else was changed."
 [ -f "$APP/usgs_dashboard/components/about.py" ] || die "release 1 is not in the code. Is PR #15 merged?"
 in_app log --oneline -1
 
-step "2. Run $WORKERS processes and restart"
+step "2. Run $WORKERS processes"
+if [ "$before" = "$(in_app rev-parse HEAD)" ] && grep -qs -- "--workers $WORKERS " "$DROPIN" && healthy "$WORKERS"; then
+  echo "Already set up, so no restart."
+else
 mkdir -p "$(dirname "$DROPIN")"
 cat > "$DROPIN" <<CONF
 [Service]
@@ -61,11 +65,13 @@ if ! healthy "$WORKERS"; then
   healthy 1 || true
   die "the app did not start with $WORKERS processes, so that setting was removed. The new code is still in place."
 fi
+fi
 
 step "3. Limit requests per address"
-# In conf.d, not the site's vhost, because CloudPanel rewrites vhosts. Requests to other sites get an
-# empty key, and nginx does not count those.
-cat > "$LIMIT" <<CONF
+# In its own file, not the site's vhost, because CloudPanel rewrites vhosts. Requests to other sites get
+# an empty key, and nginx does not count those.
+limit_conf() {
+  cat <<CONF
 # Written by deploy_public_release1.sh. Applies to $HOST only.
 map \$host \$streamflow_dashboard_client {
     default "";
@@ -74,14 +80,25 @@ map \$host \$streamflow_dashboard_client {
 limit_req_zone \$streamflow_dashboard_client zone=streamflow_dashboard:10m rate=10r/s;
 limit_req zone=streamflow_dashboard burst=200 nodelay;
 CONF
-if ! nginx -t; then
+}
+# nginx.conf decides which folder is read, so use the first one that nginx reports reading.
+for dir in "$NGINX/conf.d" "$NGINX/sites-enabled"; do
+  [ -d "$dir" ] || continue
+  LIMIT=$dir/streamflow-dashboard-limit.conf
+  limit_conf > "$LIMIT"
+  if ! out=$(nginx -t 2>&1); then
+    rm -f "$LIMIT"
+    echo "$out" >&2
+    die "nginx did not accept the limit, so it was removed. nginx was not reloaded; steps 1 and 2 are done."
+  fi
+  if nginx -T 2>/dev/null | grep -F "# configuration file $LIMIT" >/dev/null; then
+    echo "Limit written to $LIMIT"
+    break
+  fi
   rm -f "$LIMIT"
-  die "nginx did not accept the limit, so it was removed. nginx was not reloaded; steps 1 and 2 are done."
-fi
-if ! nginx -T 2>/dev/null | grep -F "# configuration file $LIMIT" >/dev/null; then
-  rm -f "$LIMIT"
-  die "nginx does not read /etc/nginx/conf.d, so the limit was removed. Steps 1 and 2 are done."
-fi
+  LIMIT=
+done
+[ -n "$LIMIT" ] || die "nginx reads neither conf.d nor sites-enabled, so there is no limit. Steps 1 and 2 are done."
 systemctl reload nginx
 sleep 2
 
