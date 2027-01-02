@@ -61,15 +61,17 @@ class TestLoadGaugeDataCallback:
     """Test the load_gauge_data callback that fires on app start."""
 
     def test_returns_gauges_list(self, sample_stations_df, sample_discharge_df):
-        """Callback should return a non-empty list of gauge dicts."""
+        """The store gets only a marker with the number of gauges; the list stays on the server (P12)."""
         mock_dm = _make_mock_data_manager(sample_stations_df, sample_discharge_df)
+        records = _enrich_sample(sample_stations_df.copy()).to_dict("records")
+        mock_dm.gauge_records.return_value = records
 
         with patch("app.data_manager", mock_dm):
             from app import load_gauge_data
             gauges_data, alert, site_limit = load_gauge_data("/")
 
-        assert isinstance(gauges_data, list)
-        assert len(gauges_data) > 0
+        assert len(records) > 0
+        assert gauges_data == {"count": len(records)}
 
     def test_returns_alert_on_success(self, sample_stations_df, sample_discharge_df):
         mock_dm = _make_mock_data_manager(sample_stations_df, sample_discharge_df)

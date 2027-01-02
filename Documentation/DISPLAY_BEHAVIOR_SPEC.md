@@ -163,6 +163,12 @@ Else (Active or Unknown):
 - Statistics (bands, mean, median): `get_flow_statistics(site_id)` → parquet stats cache
 - Real-time: `get_realtime_data(site_id)` → last 48 hr at 15-min resolution
 
+### Ended Forecasts (all plots and hover images)
+
+- A forecast run is drawn only while its last date is today or later, by Pacific calendar day. Runs with no usable dates are not drawn.
+- This applies to NWRFC, ResidCast, ECMWF-Mamba and the blend. If no run is left, the plot shows no line for that model.
+- Plots with a ResidCast or ECMWF-Mamba forecast carry a line saying that it is experimental.
+
 ### Flood Levels (all water year plots)
 
 - Lines for NOAA's near flood, minor, moderate and major levels, drawn last on every render and never cached (`viz_manager.add_flood_levels`). "Show flood levels" switches the lines; the panel under the plot always shows.

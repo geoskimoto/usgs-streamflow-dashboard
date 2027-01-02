@@ -12,6 +12,7 @@ Validity:   Entire current water year. Invalidated at Oct 1 when a new
 
 import logging
 import os
+import tempfile
 from pathlib import Path
 
 import numpy as np
@@ -92,12 +93,20 @@ def get_statistics(site_id: str, discharge_df: pd.DataFrame) -> pd.DataFrame:
     stats = _compute_statistics(discharge_df, current_wy)
 
     if not stats.empty:
+        tmp = None
         try:
-            stats.to_parquet(path, index=False)
+            # Written aside and moved into place, so another process never reads half a file.
+            with tempfile.NamedTemporaryFile(suffix=".tmp", dir=STATS_CACHE_DIR, delete=False) as f:
+                tmp = f.name
+            stats.to_parquet(tmp, index=False)
+            os.chmod(tmp, 0o644)   # temporary files start out private to their owner
+            os.replace(tmp, path)
             logger.info(f"Stats cached: {path}")
             _remove_stale(site_id, current_wy)
         except Exception as exc:
             logger.warning(f"Stats cache write failed ({path}): {exc}")
+            if tmp and os.path.exists(tmp):
+                os.remove(tmp)
 
     return stats
 

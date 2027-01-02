@@ -61,7 +61,7 @@ import os
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 # ── Bootstrap: load .env and extend path ──────────────────────────────────────
@@ -85,6 +85,12 @@ logging.basicConfig(
 logger = logging.getLogger("manage_cache")
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
+
+def _current_runs(runs) -> list:
+    """Forecast runs that haven't ended yet. See USGSDataManager.current_runs."""
+    from usgs_dashboard.data.data_manager import USGSDataManager
+    return USGSDataManager.current_runs(runs, now=datetime.now(timezone.utc))
+
 
 def _get_data_manager():
     """Initialise and return a USGSDataManager."""
@@ -488,14 +494,15 @@ def _decode_binary_array(raw_val):
     return struct.unpack(f'{n}{fmt}', raw[:n * size])
 
 
-def _find_y_max_in_window(fig, x_min: int, x_max: int, include=None) -> float:
+def _find_y_max_in_window(fig, x_min: int, x_max: int, include=None) -> float | None:
     """
-    Scan traces and return the max y value where x falls within [x_min, x_max].
+    Scan traces and return the max y value where x falls within [x_min, x_max],
+    or None when there is no value there. Zero is a value: a dry stream has flow data.
     ``include`` is an optional predicate choosing which traces count (default: all).
     x values are day-of-water-year integers (1–366).
     Handles both plain lists and Plotly binary-encoded arrays.
     """
-    y_max = 0.0
+    y_max = None
     for trace in fig.data:
         if include is not None and not include(trace):
             continue
@@ -511,7 +518,9 @@ def _find_y_max_in_window(fig, x_min: int, x_max: int, include=None) -> float:
                     continue
                 try:
                     if x_min <= int(x_val) <= x_max:
-                        y_max = max(y_max, float(y_val))
+                        value = float(y_val)
+                        if value == value:  # not NaN
+                            y_max = value if y_max is None else max(y_max, value)
                 except (TypeError, ValueError):
                     continue
         except Exception:
@@ -585,7 +594,7 @@ def _add_dated_nwrfc_forecast(fig, vm, dm, site_id: str) -> bool:
     from usgs_dashboard.data import png_cache_manager
 
     try:
-        runs = dm.get_nwrfc_forecasts(site_id, num_runs=5, display_unit='cfs')
+        runs = _current_runs(dm.get_nwrfc_forecasts(site_id, num_runs=5, display_unit='cfs'))
     except Exception as exc:
         logger.warning(
             f"  [{site_id}] NWRFC fetch failed; thumbnail stays forecast-free: {exc}")
@@ -638,13 +647,13 @@ def _add_dated_mamba_median(fig, vm, dm, site_id: str) -> bool:
 
     As with NWRFC, the trace and its issue-date label are added together:
     ``png_cache_manager.save`` refuses a forecast trace whose date is not on the
-    image. A stale run is still drawn, under its own date.
+    image. An old run is still drawn, under its own date, until its last day has passed.
     """
     import plotly.graph_objects as go
     from usgs_dashboard.data import png_cache_manager
 
     try:
-        runs = dm.get_ensemble_forecasts(site_id, display_unit='cfs')
+        runs = _current_runs(dm.get_ensemble_forecasts(site_id, display_unit='cfs'))
     except Exception as exc:
         logger.warning(
             f"  [{site_id}] ECMWF-Mamba fetch failed; thumbnail carries no median: {exc}")
@@ -692,27 +701,21 @@ def _add_dated_resid_cast_forecast(fig, vm, dm, site_id: str) -> bool:
     Returns True if a forecast was drawn. Same contract as the NWRFC function: trace
     and date arrive together, and any failure leaves `fig` untouched.
     """
-    import pandas as pd
     import plotly.graph_objects as go
     from usgs_dashboard.data import png_cache_manager
 
     try:
-        run = png_cache_manager.select_newest_run(
-            dm.get_resid_cast_forecasts(site_id, num_runs=5, display_unit='cfs'))
+        run = png_cache_manager.select_newest_run(_current_runs(
+            dm.get_resid_cast_forecasts(site_id, num_runs=5, display_unit='cfs')))
         if run is None:
             return False
         issue_date = png_cache_manager.pacific_issue_date(run.get('run_date')).isoformat()
         drawn = list(vm._add_resid_cast_overlay(go.Figure(), [run], unit='cfs').data)
-        last_day = pd.to_datetime(run['data']['datetime']).max().date()
     except Exception as exc:
         logger.warning(
             f"  [{site_id}] ResidCast failed; thumbnail carries no ResidCast: {exc}")
         return False
     if not drawn:
-        return False
-    if last_day < datetime.now().date():
-        # Its line is outside the window, but the key would still list it.
-        logger.warning(f"  [{site_id}] ResidCast run {issue_date} ended {last_day}; not drawn")
         return False
 
     for trace in drawn:
@@ -863,9 +866,10 @@ def _rebuild_png_one(site_id: str, dm, vm,
                     if (d - doy_today) % _PNG_TICK_DAYS == 0]
         ticktext = [(wy_start + timedelta(days=d - 1)).strftime("%b %-d") for d in tickvals]
 
-        y_max = (_find_y_max_in_window(fig, doy_min, doy_max, include=_sets_png_y_range)
-                 or _find_y_max_in_window(fig, doy_min, doy_max))
-        y_ceiling = max(y_max * 1.10, _PNG_MIN_Y_CEILING_CFS)
+        y_max = _find_y_max_in_window(fig, doy_min, doy_max, include=_sets_png_y_range)
+        if y_max is None:
+            y_max = _find_y_max_in_window(fig, doy_min, doy_max)
+        y_ceiling = max((y_max or 0.0) * 1.10, _PNG_MIN_Y_CEILING_CFS)
 
         fig.update_layout(
             xaxis=dict(

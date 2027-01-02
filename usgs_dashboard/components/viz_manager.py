@@ -199,6 +199,7 @@ class VisualizationManager:
         if plot_type == 'water_year':
             current_day_of_wy = get_day_of_water_year(pd.Timestamp.now(), WATER_YEAR_START)
             fig = self._add_range_controls(fig, current_day_of_wy)
+            fig = self._add_experimental_note(fig)
         
         return fig
     
@@ -758,6 +759,25 @@ class VisualizationManager:
             fig = self.add_recent_performance_overlay(
                 fig, recent_verification, band_model=band_model, unit=unit)
 
+        return self._add_experimental_note(fig)
+
+    @staticmethod
+    def _add_experimental_note(fig: go.Figure) -> go.Figure:
+        """Say on the plot itself, so that a screenshot carries it, which forecasts are experimental."""
+        shown = set()
+        for trace in fig.data:
+            meta = trace.meta if isinstance(trace.meta, dict) else {}
+            if meta.get('model') == 'resid_cast' or meta.get('experimental') == 'resid_cast':
+                shown.add('ResidCast')
+            elif meta.get('model') == 'ecmwf_mamba' or (trace.name or '').startswith(ENSEMBLE_MODEL_NAME):
+                shown.add('ECMWF-Mamba')
+        if shown:
+            names = ' and '.join(sorted(shown, reverse=True))
+            fig.add_annotation(
+                name='experimental-note', showarrow=False, font=dict(size=10),
+                text=f"{names} {'are' if len(shown) > 1 else 'is'} experimental",
+                # Above the plot, right of the range buttons (over them on a phone).
+                xref='paper', x=1, xanchor='right', yref='paper', y=1, yanchor='bottom', yshift=44)
         return fig
 
     def add_flood_levels(self, fig: go.Figure, info: dict, unit: str = 'cfs') -> go.Figure:
@@ -1510,7 +1530,8 @@ class VisualizationManager:
                     mode="lines",
                     name=name,
                     line=dict(color=color, width=line_width, dash=dash_style),
-                    meta={"model": "resid_cast"} if model_key == "selection/composite" else None,
+                    # Only the composite takes ResidCast's color; the others keep their own.
+                    meta={"model" if model_key == "selection/composite" else "experimental": "resid_cast"},
                     visible=visible,
                     customdata=fc_data["hover_date"],
                     hovertemplate=(

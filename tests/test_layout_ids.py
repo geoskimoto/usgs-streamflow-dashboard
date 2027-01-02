@@ -14,7 +14,7 @@ import app as app_module
 
 REQUIRED_IDS = [
     "sidebar-col", "sidebar-toggle-btn", "mobile-sidebar-btn",
-    "main-content-wrapper", "dashboard-content", "admin-content",
+    "main-content-wrapper", "dashboard-content",
     "gauge-map", "multi-plot-container", "annual-summary-container",
     "history-buttons-row", "annual-summary-prompt-row", "gauge-info-content",
     "percentile-date-picker", "prev-date-btn", "next-date-btn",
@@ -148,17 +148,9 @@ def test_callbacks_are_registered():
     assert len(app_module.app.callback_map) > 0
 
 
-# Pre-existing orphans: these admin callbacks are registered in app.py but their
-# components exist nowhere in app.layout (legacy admin panel, see
-# archive/legacy_admin/). Recorded as of branch design/map-first. Remove entries
-# as the dead callbacks are deleted; never add entries to hide a new break.
-KNOWN_ORPHAN_CALLBACK_IDS = {
-    "admin-dashboard-tab", "admin-monitoring-tab", "admin-refresh-interval",
-    "admin-schedules-tab", "admin-stations-tab", "admin-tab-content",
-    "recent-activity-table", "refresh-monitoring-btn", "refresh-schedules-btn",
-    "run-selected-schedule-btn", "schedule-status-message", "schedules-table",
-    "schedules-table-container", "system-health-indicators", "toggle-schedule-btn",
-}
+# AMENDED 2027-01-02 (public dashboard plan, P1): the legacy admin callbacks are
+# deleted, so there are no known orphans left. Never add entries to hide a new break.
+KNOWN_ORPHAN_CALLBACK_IDS = set()
 
 
 def test_no_new_callback_ids_missing_from_layout(tree_ids):
@@ -168,9 +160,6 @@ def test_no_new_callback_ids_missing_from_layout(tree_ids):
     assert not new_breaks, f"Callback ids missing from layout: {new_breaks}"
 
 
-@pytest.mark.xfail(strict=True, reason="15 legacy admin callbacks reference ids "
-                   "absent from the layout (KNOWN_ORPHAN_CALLBACK_IDS); strict "
-                   "spec 1. Flips to XPASS-fail once the dead callbacks are removed.")
 def test_every_callback_id_exists_in_layout_strict(tree_ids):
     missing = sorted(str(i) for i in _callback_ids() if i not in tree_ids)
     assert not missing, f"Callback ids missing from layout: {missing}"

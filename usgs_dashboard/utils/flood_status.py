@@ -179,6 +179,22 @@ def build_flood_status(nwps_gauges, gauge_map, fetched_at, now) -> dict:
     }
 
 
+def should_replace(new, current) -> bool:
+    """Whether the browser should take `new` flood data over what it has.
+
+    The site runs as several processes that each read NOAA on their own schedule, so a poll can be
+    answered by one that is behind. Going back to its older reading would redraw the map to and fro.
+    """
+    if not current:
+        return True
+    if new == current:
+        return False
+    new_at, current_at = (new or {}).get('fetched_at'), current.get('fetched_at')
+    if new_at is None or current_at is None:
+        return current_at is None
+    return datetime.fromisoformat(new_at) >= datetime.fromisoformat(current_at)
+
+
 def site_class(status, site_id, view) -> str:
     """Class of one station in one view ('forecast' or 'now'). Not a NOAA gauge -> 'no_level'."""
     return ((status or {}).get('sites') or {}).get(site_id, {}).get(view, 'no_level')
