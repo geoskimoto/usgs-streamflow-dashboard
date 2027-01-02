@@ -33,6 +33,7 @@ import json
 from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import plotly.graph_objects as go
@@ -267,6 +268,16 @@ def _mock_data_manager(issue_date: str, level: float):
     return dm
 
 
+def _issue_days() -> tuple[str, str]:
+    """Issue dates of a run from four days ago and of today's run, by Pacific calendar day.
+
+    The plot callback leaves out forecasts that have ended, so fixed dates would expire. Both of
+    these still reach into the future: the shortest run built here is 10 days long.
+    """
+    today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
+    return (today - timedelta(days=4)).isoformat(), today.isoformat()
+
+
 def _run_callback(issue_date: str, level: float):
     """Invoke the real plot callback the way the dashboard does."""
     dm = _mock_data_manager(issue_date, level)
@@ -310,17 +321,18 @@ def test_the_callback_redraws_the_forecast_on_a_cache_hit(cache_dir):
     on Friday — and it is the one a per-function test can miss, because the
     wiring in ``update_multi_plots`` is where the cached figure was re-used.
     """
-    children_1, _, meta_1 = _run_callback("2026-12-14", 1000.0)
+    monday, friday = _issue_days()
+    children_1, _, meta_1 = _run_callback(monday, 1000.0)
     assert meta_1 == {} or meta_1 is None or not meta_1.get("cached"), \
         "first call must be a cache miss"
-    assert _issue_date_on(_graph_figure(children_1)) == "2026-12-14"
+    assert _issue_date_on(_graph_figure(children_1)) == monday
 
-    children_2, _, meta_2 = _run_callback("2026-12-18", 2000.0)
+    children_2, _, meta_2 = _run_callback(friday, 2000.0)
     assert meta_2 is not None and meta_2.get("cached") is True, \
         "second call must be served from the plot cache"
 
     served = _graph_figure(children_2)
-    assert _issue_date_on(served) == "2026-12-18"
+    assert _issue_date_on(served) == friday
     assert 2000.0 in _levels(served, "NWRFC Forecast")
     assert 1000.0 not in _levels(served, "NWRFC Forecast")
     assert 2001.0 in _levels(served, "ResidCast")
@@ -331,8 +343,9 @@ def test_the_badge_on_a_cache_hit_states_todays_issue_date(cache_dir):
     """``product_a_badge`` reads the figure, so redrawing the fan is what keeps
     it honest. A cache hit must badge the issue date of the run now on screen.
     """
-    _run_callback("2026-12-14", 1000.0)
-    children, _, meta = _run_callback("2026-12-18", 2000.0)
+    monday, friday = _issue_days()
+    _run_callback(monday, 1000.0)
+    children, _, meta = _run_callback(friday, 2000.0)
     assert meta.get("cached") is True
 
     header_text = []
@@ -351,8 +364,8 @@ def test_the_badge_on_a_cache_hit_states_todays_issue_date(cache_dir):
 
     walk(children)
     text = " ".join(header_text)
-    assert "issued 2026-12-18" in text
-    assert "issued 2026-12-14" not in text
+    assert f"issued {friday}" in text
+    assert f"issued {monday}" not in text
 
 
 def test_a_cache_hit_does_not_duplicate_the_forecast_traces(cache_dir):
@@ -363,8 +376,9 @@ def test_a_cache_hit_does_not_duplicate_the_forecast_traces(cache_dir):
     that no forecast trace is in the cache at all — asserted here on the real
     callback so the two halves (what is saved, what is drawn) cannot drift.
     """
-    _run_callback("2026-12-14", 1000.0)
-    children, _, _ = _run_callback("2026-12-18", 2000.0)
+    monday, friday = _issue_days()
+    _run_callback(monday, 1000.0)
+    children, _, _ = _run_callback(friday, 2000.0)
     served = _graph_figure(children)
     names = _forecast_traces(served)
     assert len(names) == len(set(names)), f"duplicated forecast traces: {names}"

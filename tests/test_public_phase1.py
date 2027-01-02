@@ -32,7 +32,7 @@ from tests.test_flood_levels_plot import lines as flood_lines, run_callback
 from tests.test_layout_ids import _callback_ids, _find, _get_layout, _walk
 from tests.test_performance import _make_discharge_df
 from tests.test_plot_cache_render_time_forecasts import (
-    _current_year, _ensemble_run, _graph_figure, _nwrfc_run, _resid_run, _stats,
+    _current_year, _ensemble_run, _graph_figure, _issue_days, _nwrfc_run, _resid_run, _stats,
     cache_dir,  # noqa: F401  (fixture)
 )
 from tests.test_png_all_forecasts import ALL, TODAY, _dm, _freeze, _publish, _recent
@@ -322,11 +322,19 @@ def test_p5_data_that_draws_nothing_gets_no_label():
     assert note_texts(fig) == []
 
 
+def run_with_current_forecasts(mode="current", dm_changes=None):
+    """run_callback with forecasts issued today: its own fixed dates have ended, so P13 drops them."""
+    _, today = _issue_days()
+    runs = {"get_nwrfc_forecasts": _nwrfc_run(today, 550.0), "get_resid_cast_forecasts": _resid_run(today, 551.0),
+            "get_ensemble_forecasts": _ensemble_run(today)}
+    return run_callback(mode=mode, dm_changes={**runs, **(dm_changes or {})})
+
+
 @pytest.mark.parametrize("mode", ["current", "all"])
 def test_p5_through_the_plot_callback(cache_dir, mode):  # noqa: F811
     # READING: "when a plot shows" covers the long-history plots, which are not drawn by
     # add_forecast_layers.
-    fig = _graph_figure(run_callback(mode=mode)[0])
+    fig = _graph_figure(run_with_current_forecasts(mode=mode)[0])
     assert note_texts(fig) == [BOTH]
     assert flood_lines(fig)                                  # the flood levels are still there
 
@@ -334,19 +342,19 @@ def test_p5_through_the_plot_callback(cache_dir, mode):  # noqa: F811
 @pytest.mark.parametrize("mode", ["current", "all"])
 def test_p5_callback_with_nwrfc_only_has_no_label(cache_dir, mode):  # noqa: F811
     changes = {"get_resid_cast_forecasts": [], "get_ensemble_forecasts": []}
-    fig = _graph_figure(run_callback(mode=mode, dm_changes=changes)[0])
+    fig = _graph_figure(run_with_current_forecasts(mode=mode, dm_changes=changes)[0])
     assert any("NWRFC" in (t.name or "") for t in fig.data)
     assert "experimental" not in fig.to_json()
 
 
 def test_p5_gauge_with_no_flow_this_water_year(cache_dir):  # noqa: F811
-    children, _ = run_callback(dm_changes={"get_current_year_data": pd.DataFrame()})
+    children, _ = run_with_current_forecasts(dm_changes={"get_current_year_data": pd.DataFrame()})
     assert note_texts(_graph_figure(children)) == [BOTH]
 
 
 def test_p5_never_in_the_plot_cache(cache_dir):  # noqa: F811
     for cached in (False, True):
-        children, dm = run_callback()
+        children, dm = run_with_current_forecasts()
         assert bool(dm.cache_meta["cached"]) is cached
         assert note_texts(_graph_figure(children)) == [BOTH]          # once, also on a cache hit
         assert not [f for f in cache_dir.rglob("*") if f.is_file() and b"experimental" in f.read_bytes()]
