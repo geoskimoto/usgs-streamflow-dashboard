@@ -235,7 +235,7 @@ body.dark-mode ::-webkit-scrollbar-thumb { background-color: var(--line); border
         position: sticky;
         top: 48px;                       /* below the top bar */
         align-self: flex-start;
-        height: calc(100vh - 48px);
+        height: calc(100vh - 48px - 28px);   /* top bar and the notice line */
     }
     .layout-row { flex-wrap: nowrap !important; display: flex !important; }
     /* Drag handle = the rail's right edge (see assets/rail_resize.js). An inset shadow, not a
@@ -293,7 +293,6 @@ body.dark-mode ::-webkit-scrollbar-thumb { background-color: var(--line); border
 .topbar-sub { color: var(--fg-3); font-size: 12px; }
 .topbar-spacer { flex: 1 1 auto; }
 .topbar .btn { font-size: 13px; padding: 4px 11px; white-space: nowrap; }
-.topbar-nav .btn { min-width: 84px; }
 .topbar-date { display: flex; align-items: center; gap: 6px; }
 .topbar-date-label, .topbar-date-source { color: var(--fg-3); white-space: nowrap; font-size: 12px; }
 .topbar-date-input { width: 138px; font-family: var(--font-mono); font-size: 12.5px; }
@@ -304,7 +303,6 @@ body.dark-mode ::-webkit-scrollbar-thumb { background-color: var(--line); border
 }
 @media (max-width: 575.98px) {
     .topbar { position: static; gap: 8px; padding: 6px 10px; }
-    .topbar-nav { display: none; }
     .topbar-spacer { display: none; }
 }
 
@@ -432,6 +430,12 @@ body.flood-expired #gauge-map { filter: grayscale(1); opacity: .6; }
 .flood-panel-warning { margin: 0; padding-left: 8px; border-left: 3px solid #E8731A; line-height: 1.45; }
 .flood-panel-impact { margin: 0; line-height: 1.45; }
 
+/* ---- Public notice (always in view) and About dialog ----------------------- */
+.site-notice { position: sticky; bottom: 0; z-index: 5; padding: 5px 16px; border-top: 1px solid var(--line);
+    background-color: var(--surface); color: var(--fg-2); font-size: 12px; line-height: 18px; text-align: center; }
+.about-notice { padding-left: 10px; border-left: 3px solid #E8731A; }
+#about-dialog { color: var(--fg); font-size: 14px; }
+
 /* ---- Workspace: map + detail panel ---------------------------------------- */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
 .detail-panel {
@@ -503,7 +507,7 @@ body.flood-expired #gauge-map { filter: grayscale(1); opacity: .6; }
     .detail-panel {
         position: sticky;
         top: 64px;                         /* top bar + page gutter */
-        height: calc(100vh - 140px);       /* matches the fit-to-window map */
+        height: calc(100vh - 168px);       /* matches the fit-to-window map */
     }
     .detail-scroll { flex: 1 1 auto; overflow-y: auto; }
     .panel-collapsed .detail-scroll,

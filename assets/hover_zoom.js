@@ -14,7 +14,7 @@
 (function () {
     var OFFSET  = 14;    // px gap between cursor tip and panel edge
     var PW      = 462;   // must match the panel width set in the Dash layout
-    var PH_PNG  = 357;   // panel height when the PNG thumbnail is shown
+    var PH_PNG  = 374;   // panel height when the PNG thumbnail is shown
     var PH_TEXT = 116;   // panel height, info text only
 
     var lastH = PH_PNG;        // expected height of the panel as last rendered

@@ -28,12 +28,14 @@ from usgs_dashboard.data import plot_cache_manager
 from usgs_dashboard.components.map_component import get_map_component
 from usgs_dashboard.components.viz_manager import get_visualization_manager
 from usgs_dashboard.components.filter_panel import SimplifiedFilterPanel
+from usgs_dashboard.components.about import build_about_dialog, build_site_notice
 from usgs_dashboard.components.flood_panel import build_flood_panel
 from usgs_dashboard.utils.station_url import station_path, parse_station_site_id, is_station_page
-from usgs_dashboard.utils.flood_status import display_class, is_flooding, status_note
+from usgs_dashboard.utils.flood_status import display_class, is_flooding, should_replace, status_note
 from usgs_dashboard.utils.config import (
     APP_TITLE, FLOOD_DISCLAIMER, APP_DESCRIPTION, GAUGE_COLORS,
-    TARGET_STATES, DEFAULT_ZOOM_LEVEL, SUBSET_CONFIG, ENSEMBLE_MODEL_NAME
+    TARGET_STATES, DEFAULT_ZOOM_LEVEL, SUBSET_CONFIG, ENSEMBLE_MODEL_NAME,
+    EXPERIMENTAL_HOVER_NOTE,
 )
 
 # Initialize components
@@ -309,10 +311,6 @@ def create_header():
         ]),
         dbc.Button("Hide filters", id="sidebar-toggle-btn", color="outline-secondary", size="sm",
                    className="d-none d-lg-inline-block topbar-filters-btn"),
-        dbc.ButtonGroup([
-            dbc.Button("Dashboard", id="show-dashboard-btn", color="outline-secondary", size="sm"),
-            dbc.Button("Admin", id="show-admin-btn", color="outline-secondary", size="sm"),
-        ], className="topbar-nav"),
         html.Div(className="topbar-spacer"),
         html.Div(className="topbar-date", children=[
             html.Small("Flow conditions for", className="topbar-date-label d-none d-lg-inline"),
@@ -327,6 +325,7 @@ def create_header():
         dbc.Button("Filters", id="mobile-sidebar-btn", color="outline-primary", size="sm",
                    className="d-lg-none", n_clicks=0),
         dbc.Button("Dark Mode", id="dark-mode-btn", color="outline-secondary", size="sm"),
+        dbc.Button("About", id="about-btn", color="outline-secondary", size="sm"),
     ])
 
 
@@ -479,7 +478,7 @@ def _map_color_controls():
 
 
 def create_public_sidebar():
-    """Create the public sidebar (filter rail) without admin controls.
+    """Create the sidebar (filter rail).
 
     Every control id and default value is unchanged from the card-based layout.
     """
@@ -569,37 +568,6 @@ def create_public_sidebar():
     ]
 
 
-def create_admin_content():
-    """Create the admin panel content."""
-    from dashboard_admin import create_enhanced_admin_content
-    
-    return dbc.Row([
-        dbc.Col([
-            dbc.Card([
-                dbc.CardHeader([
-                    html.H4("🔧 Admin Dashboard", className="mb-0"),
-                    html.A("🚪 Sign out", href="https://apps.streamflows.org/logout", className="btn btn-outline-danger btn-sm float-end")
-                ]),
-                dbc.CardBody([
-                    # Enhanced Station Configuration Management
-                    create_enhanced_admin_content(),
-                    
-                    html.Hr(),
-                    
-                    # System Information Section
-                    html.H5("ℹ️ System Information", className="text-primary mb-3"),
-                    html.Div(id="admin-system-info"),
-                    
-                    # Logs Section
-                    html.H5("📝 Recent Activity", className="text-primary mb-3"),
-                    html.Div(id="admin-activity-log"),
-                    
-                ])
-            ])
-        ], width=12)
-    ])
-
-
 def create_main_content():
     """Create the main content area."""
     return [
@@ -632,7 +600,7 @@ def create_main_content():
                     children=[
                         dcc.Graph(
                             id="gauge-map",
-                            style={"height": "calc(100vh - 140px)", "minHeight": "420px"},  # updated by the map-height callback
+                            style={"height": "calc(100vh - 168px)", "minHeight": "420px"},  # updated by the map-height callback
                             config={"displayModeBar": "hover", "displaylogo": False},
                             clear_on_unhover=True,  # reset hoverData on mouse-out so the hover panel hides
                         )
@@ -739,7 +707,6 @@ app.layout = html.Div([
     create_header(),
     dbc.Container([
     
-    # Dashboard content (always exists, just hidden/shown)
     html.Div([
         dbc.Row([
             # Sidebar - hidden on mobile by default, visible on lg+
@@ -760,15 +727,10 @@ app.layout = html.Div([
         ], className="layout-row g-0", style={"minHeight": "100vh"})
     ], id="dashboard-content", style={"display": "block"}),
     
-    # Admin content (always exists, just hidden/shown) 
-    html.Div([
-        create_admin_content()
-    ], id="admin-content", style={"display": "none"}),
-    
     # Location component for URL tracking
     dcc.Location(id='url', refresh=False),
     
-    # Store components for data persistence and authentication
+    # Stores
     dcc.Store(id='dark-mode-store', data=False),  # True = dark mode (default off; light mode)
     dcc.Store(id='flow-unit-store', data='cfs'),  # display unit; no storage_type -> resets to cfs on every load
     dcc.Store(id='annual-summary-requested', data=False),
@@ -849,7 +811,17 @@ app.layout = html.Div([
     ),
 
     ], fluid=True, className="pt-3"),
+
+    build_site_notice(),
+    build_about_dialog(),
 ])
+
+app.clientside_callback(
+    "function(n_clicks, is_open) { return n_clicks ? !is_open : window.dash_clientside.no_update; }",
+    Output('about-dialog', 'is_open'),
+    Input('about-btn', 'n_clicks'),
+    State('about-dialog', 'is_open'),
+)
 
 
 # ── Mobile clientside helpers ─────────────────────────────────────────────────
@@ -882,33 +854,6 @@ app.clientside_callback(
 )
 
 
-# Authentication and Navigation Callbacks
-
-@app.callback(
-    [Output('dashboard-content', 'style'),
-     Output('admin-content', 'style')],
-    [Input('show-dashboard-btn', 'n_clicks'),
-     Input('show-admin-btn', 'n_clicks')],
-    prevent_initial_call=False
-)
-def show_hide_content(dashboard_clicks, admin_clicks):
-    """Toggle between dashboard and admin panel views."""
-    ctx = callback_context
-    if ctx.triggered and ctx.triggered[0]['prop_id'].split('.')[0] == 'show-admin-btn':
-        return {"display": "none"}, {"display": "block"}
-    return {"display": "block"}, {"display": "none"}
-
-
-# Data Update Management Callbacks
-# (Legacy callbacks removed - components no longer exist in layout)
-
-# Manual job execution callbacks
-
-
-# Admin Panel Callbacks
-# (Legacy Admin callbacks removed - components no longer exist in layout)
-
-
 # Main Dashboard Callbacks
 
 @app.callback(
@@ -930,7 +875,7 @@ def load_gauge_data(pathname):
         if filters_df.empty:
             logger.warning("No stations returned from DataOps API")
             alert = dbc.Alert(
-                "No gauge data available. Check DataOps API connection.",
+                "No gauge data is available right now. Try again in a few minutes.",
                 color="warning",
                 dismissable=True
             )
@@ -981,7 +926,7 @@ def load_gauge_data(pathname):
     except Exception as e:
         logger.error(f"Error in load_gauge_data: {e}", exc_info=True)
         alert = dbc.Alert(
-            f"Error loading gauge data: {str(e)}",
+            "The gauges couldn't be loaded. Try again in a few minutes.",
             color="danger",
             dismissable=True
         )
@@ -1035,7 +980,7 @@ def refresh_flood_status_store(n_intervals, startup_intervals, color_mode, curre
     if color_mode != 'flood':
         return no_update
     status = data_manager.get_flood_status()
-    return no_update if status == current else status
+    return status if should_replace(status, current) else no_update
 
 
 @app.callback(
@@ -1590,7 +1535,7 @@ def update_map_with_simplified_filters(gauges_data, map_style, map_height, basin
 def update_map_container_height(map_height):
     """Update the map container height based on user selection."""
     if map_height == 'fit':
-        return {"height": "calc(100vh - 140px)", "minHeight": "420px"}   # viewport minus top bar + gutters
+        return {"height": "calc(100vh - 168px)", "minHeight": "420px"}   # viewport minus top bar, notice and gutters
     return {"height": f"{map_height}px"}
 
 
@@ -2300,7 +2245,7 @@ def render_annual_summary(requested, flow_unit, dark_mode, selected_gauge, gauge
         except Exception as e:
             logger.error(f"Error creating {plot_type} plot: {e}", exc_info=True)
             cards.append(dbc.Alert(
-                f"Error generating {title}: {str(e)}", color="warning", className="mb-3"
+                f"{title} couldn't be drawn. Try again in a few minutes.", color="warning", className="mb-3"
             ))
 
     return cards
@@ -2631,6 +2576,7 @@ def update_map_tooltip_store(hover_data):
         ]),
         html.Div(cond_other, className="hover-key") if cond_other else None,
         html.Div(f"{lat:.4f}°N, {lon:.4f}°W", className="hover-coord"),
+        html.Div(EXPERIMENTAL_HOVER_NOTE, className="hover-key") if has_png else None,
     ])
 
     return {'show': True, 'src': src, 'has_png': has_png}, info
@@ -2791,276 +2737,6 @@ def toggle_sidebar(desktop_clicks, mobile_clicks, current_class):
     # Default state (initial load)
     return ("sidebar-col d-none d-lg-block",
             "Hide filters", "main-content-col flex-grow-1", "Filters")
-
-
-# =============================================
-# ADMIN INTERFACE CALLBACKS
-# =============================================
-
-@app.callback(
-    Output('admin-tab-content', 'children'),
-    [Input('admin-dashboard-tab', 'n_clicks'),
-     Input('admin-stations-tab', 'n_clicks'),
-     Input('admin-schedules-tab', 'n_clicks'),
-     Input('admin-monitoring-tab', 'n_clicks')],
-    [State('admin-tab-content', 'children')]
-)
-def update_admin_tab_content(dash_clicks, station_clicks, 
-                           schedule_clicks, monitor_clicks, current_content):
-    """Update admin tab content based on selected tab."""
-    from dashboard_admin import (get_system_health_display, 
-                                get_recent_activity_table)
-    
-    ctx = callback_context
-    if not ctx.triggered:
-        button_id = 'admin-dashboard-tab'
-    else:
-        button_id = ctx.triggered[0]['prop_id'].split('.')[0]
-    
-    # If no button was actually clicked, return current content (prevents refresh interval from resetting tabs)
-    if not any([dash_clicks, station_clicks, schedule_clicks, monitor_clicks]):
-        return current_content or no_update
-    
-    try:
-        if button_id == 'admin-stations-tab':
-            from dashboard_admin import get_stations_table
-            return dbc.Container([
-                html.H4("🗺️ Station Browser", className="mb-4"),
-                
-                # Filter controls
-                dbc.Row([
-                    dbc.Col([
-                        dbc.Label("States:"),
-                        dcc.Dropdown(
-                            id="station-state-filter",
-                            options=[
-                                {'label': 'Washington', 'value': 'WA'},
-                                {'label': 'Oregon', 'value': 'OR'},
-                                {'label': 'Idaho', 'value': 'ID'},
-                                {'label': 'Montana', 'value': 'MT'},
-                                {'label': 'Nevada', 'value': 'NV'},
-                                {'label': 'California', 'value': 'CA'}
-                            ],
-                            multi=True,
-                            placeholder="All states"
-                        )
-                    ], width=3),
-                    dbc.Col([
-                        dbc.Label("HUC Code:"),
-                        dbc.Input(
-                            id="station-huc-filter",
-                            placeholder="e.g., 1701",
-                            type="text"
-                        )
-                    ], width=2),
-                    dbc.Col([
-                        dbc.Label("Source:"),
-                        dcc.Dropdown(
-                            id="station-source-filter",
-                            options=[
-                                {'label': 'HADS PNW', 'value': 'HADS_PNW'},
-                                {'label': 'HADS Columbia', 'value': 'HADS_Columbia'}
-                            ],
-                            multi=True,
-                            placeholder="All sources"
-                        )
-                    ], width=3),
-                    dbc.Col([
-                        dbc.Label("Search:"),
-                        dbc.Input(
-                            id="station-search-filter",
-                            placeholder="Name or ID...",
-                            type="text"
-                        )
-                    ], width=3),
-                    dbc.Col([
-                        dbc.Label("Action:"),
-                        dbc.Button("🔍 Filter", id="filter-stations-btn", color="primary", className="w-100")
-                    ], width=1)
-                ], className="mb-4"),
-                
-                # Results area
-                html.Div(id="stations-table-content", children=[
-                    get_stations_table(limit=50)  # Default view
-                ])
-            ])
-        
-        elif button_id == 'admin-schedules-tab':
-            from dashboard_admin import get_schedules_table
-            return dbc.Container([
-                html.H4("⏰ Schedule Management", className="mb-4"),
-                
-                dbc.Row([
-                    dbc.Col([
-                        dbc.Button("➕ New Schedule", id="new-schedule-btn", color="success", className="me-2", disabled=True),
-                        dbc.Button("▶️ Run Selected", id="run-selected-schedule-btn", color="primary", className="me-2"),
-                        dbc.Button("🔄 Toggle Selected", id="toggle-schedule-btn", color="warning", className="me-2"),
-                        dbc.Button("🔄 Refresh", id="refresh-schedules-btn", color="info")
-                    ])
-                ], className="mb-4"),
-                
-                html.Div(id="schedule-status-message"),
-                
-                html.Div(id="schedules-table-container", children=[get_schedules_table()])
-            ])
-        
-        elif button_id == 'admin-monitoring-tab':
-            return dbc.Container([
-                html.H4("📊 Collection Monitoring", className="mb-4"),
-                dbc.Alert([
-                    html.H5("Data Collection Managed by DataOps", className="alert-heading"),
-                    html.P("All data collection is handled by the StreamFlow DataOps service."),
-                    html.Hr(),
-                    html.P([
-                        "View collection status and logs at: ",
-                        html.A("StreamFlow DataOps Admin",
-                               href="https://streamflowops.3rdplaces.io/admin/",
-                               target="_blank",
-                               className="alert-link")
-                    ]),
-                ], color="info")
-            ])
-        
-        else:  # Dashboard tab (default)
-            return dbc.Container([
-                html.H4("📈 System Dashboard", className="mb-4"),
-                
-                # System health overview
-                dbc.Card([
-                    dbc.CardHeader("🏥 System Health"),
-                    dbc.CardBody([
-                        get_system_health_display()
-                    ])
-                ], className="mb-4"),
-                
-                # Recent activity
-                dbc.Card([
-                    dbc.CardHeader("🔄 Recent Collection Activity"),
-                    dbc.CardBody([
-                        get_recent_activity_table()
-                    ])
-                ])
-            ])
-    
-    except Exception as e:
-        return dbc.Alert(f"Error loading admin content: {e}", color="danger")
-
-
-@app.callback(
-    [Output('admin-dashboard-tab', 'color'),
-     Output('admin-stations-tab', 'color'),
-     Output('admin-schedules-tab', 'color'),
-     Output('admin-monitoring-tab', 'color')],
-    [Input('admin-dashboard-tab', 'n_clicks'),
-     Input('admin-stations-tab', 'n_clicks'),
-     Input('admin-schedules-tab', 'n_clicks'),
-     Input('admin-monitoring-tab', 'n_clicks')]
-)
-def update_admin_tab_styles(dash_clicks, station_clicks, 
-                          schedule_clicks, monitor_clicks):
-    """Update tab button colors based on active tab."""
-    ctx = callback_context
-    if not ctx.triggered:
-        active_tab = 'admin-dashboard-tab'
-    else:
-        active_tab = ctx.triggered[0]['prop_id'].split('.')[0]
-    
-    colors = ['outline-primary'] * 4
-    tab_ids = ['admin-dashboard-tab', 'admin-stations-tab', 
-               'admin-schedules-tab', 'admin-monitoring-tab']
-    
-    if active_tab in tab_ids:
-        colors[tab_ids.index(active_tab)] = 'primary'
-    
-    return colors
-
-
-# Removed filter_stations_table callback - component doesn't exist
-
-@app.callback(
-    [Output('system-health-indicators', 'children'),
-     Output('recent-activity-table', 'children')],
-    [Input('admin-refresh-interval', 'n_intervals'),
-     Input('refresh-monitoring-btn', 'n_clicks')]
-)
-def update_monitoring_displays(n_intervals, refresh_clicks):
-    """Update monitoring tab displays - runs every 30 seconds or on refresh button."""
-    from dashboard_admin import get_system_health_display, get_recent_activity_table
-    
-    try:
-        return (
-            get_system_health_display(),
-            get_recent_activity_table()
-        )
-    except Exception as e:
-        error_msg = dbc.Alert(f"Error updating monitoring displays: {e}", color="danger")
-        return error_msg, error_msg
-
-
-@app.callback(
-    [Output('schedule-status-message', 'children'),
-     Output('schedules-table-container', 'children'),
-     Output('toast-container', 'children')],
-    [Input('run-selected-schedule-btn', 'n_clicks'),
-     Input('toggle-schedule-btn', 'n_clicks'),
-     Input('refresh-schedules-btn', 'n_clicks')],
-    [State('schedules-table', 'selected_rows'),
-     State('schedules-table', 'data')]
-)
-def handle_schedule_actions(run_clicks, toggle_clicks, refresh_clicks, selected_rows, table_data):
-    """
-    Handle schedule management actions.
-    
-    Data collection is managed by StreamFlow DataOps — this dashboard
-    only displays data. Schedule management is deferred to the DataOps
-    admin interface.
-    """
-    from dashboard_admin import get_schedules_table
-    
-    ctx = callback_context
-    if not ctx.triggered:
-        return "", get_schedules_table(), None
-    
-    button_id = ctx.triggered[0]['prop_id'].split('.')[0]
-    
-    # Handle refresh
-    if button_id == 'refresh-schedules-btn':
-        return "", get_schedules_table(), None
-    
-    # All management actions redirect to DataOps
-    dataops_url = os.environ.get('DATAOPS_API_URL', 'https://streamflowops.3rdplaces.io')
-    msg = dbc.Alert([
-        html.H5("ℹ️ Data Collection Managed by DataOps", className="alert-heading"),
-        html.P("Schedule and collection management is handled by the StreamFlow DataOps system."),
-        dbc.Button(
-            "Open DataOps Admin",
-            href=f"{dataops_url}/admin/",
-            target="_blank",
-            color="primary",
-            size="sm"
-        )
-    ], color="info", dismissable=True)
-    
-    return msg, get_schedules_table(), None
-
-@app.callback(
-    Output('admin-system-info', 'children'),
-    [Input('admin-content', 'style'),
-     Input('url', 'pathname')]
-)
-def update_admin_system_info(admin_style, pathname):
-    """Update the admin system information section when admin panel is visible."""
-    from dashboard_admin import get_system_info
-    
-    # Load system info when admin content is visible (display: block)
-    if admin_style and admin_style.get('display') == 'block':
-        return get_system_info()
-    
-    # Also load if pathname is /admin (for direct URL access)
-    if pathname == '/admin':
-        return get_system_info()
-    
-    return None
 
 
 if __name__ == '__main__':

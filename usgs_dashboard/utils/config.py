@@ -162,6 +162,16 @@ FLOOD_DISCLAIMER = (
     "Flood levels and status from the National Weather Service. "
     "Not for emergency decisions. Check official warnings."
 )
+
+# Shown on every view and in the About dialog.
+PUBLIC_NOTICE = (
+    "Not an official forecast. Data is provisional and forecasts can be wrong. "
+    "For safety decisions use the National Weather Service."
+)
+OFFICIAL_FORECAST_URL = "https://water.noaa.gov"
+ISSUES_URL = "https://github.com/geoskimoto/usgs-streamflow-dashboard/issues"
+EXPERIMENTAL_HOVER_NOTE = "ResidCast and Mamba forecasts are experimental"
+
 APP_DESCRIPTION = 'Interactive dashboard for exploring streamflow data across Western US and British Columbia, Canada'
 
 APP_CONFIG = {
