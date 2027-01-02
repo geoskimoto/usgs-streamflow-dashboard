@@ -435,6 +435,7 @@ body.flood-expired #gauge-map { filter: grayscale(1); opacity: .6; }
     background-color: var(--surface); color: var(--fg-2); font-size: 12px; line-height: 18px; text-align: center; }
 .about-notice { padding-left: 10px; border-left: 3px solid #E8731A; }
 #about-dialog { color: var(--fg); font-size: 14px; }
+.site-notice a, #about-dialog a { color: var(--accent); }
 
 /* ---- Workspace: map + detail panel ---------------------------------------- */
 .workspace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
